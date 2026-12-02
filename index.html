@@ -187,6 +187,8 @@
                       <button class="option-button" type="button" data-value="gate">Gate</button>
                       <button class="option-button" type="button" data-value="bridge">Bridge</button>
                       <button class="option-button" type="button" data-value="peaceful">Peaceful</button>
+                      <button class="option-button" type="button" data-value="chess">Chess</button>
+                      <button class="option-button" type="button" data-value="candy">Candy</button>
                       <button class="option-button" type="button" data-value="blender">Blender</button>
                     </div>
                   </div>
@@ -223,7 +225,10 @@
                       <span class="setting-label" id="speed-label">Speed</span>
                       <span class="speed-readout" id="speed-readout">1.0x (Normal)</span>
                     </div>
-                    <input class="speed-slider" id="speed-slider" type="range" min="0" max="16" step="1" value="6" aria-labelledby="speed-label" aria-valuetext="1.0x (Normal)">
+                    <div class="slider-wrap">
+                      <span class="slider-rail" aria-hidden="true"><span class="slider-fill" id="speed-fill"></span></span>
+                      <input class="speed-slider" id="speed-slider" type="range" min="0" max="16" step="1" value="6" aria-labelledby="speed-label" aria-valuetext="1.0x (Normal)">
+                    </div>
                     <div class="slider-scale" aria-hidden="true">
                       <span>0.4x</span>
                       <span>2.0x</span>

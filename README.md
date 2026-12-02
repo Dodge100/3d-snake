@@ -24,9 +24,9 @@ The start screen pins a full-height settings rail to the left edge and keeps the
 
 - Setup tab
   - Arena size: set X, Y, and Z independently from 3 to 24 cells, or pick Small, Classic, or Large
-  - Mode: open the mode picker to choose from the full list; its rule hint stays visible, and Blender reveals a mix picker
+  - Mode: open the mode picker to choose from the full list, including the Chess and Candy mod modes; its rule hint stays visible, and Blender reveals a mix picker
   - Fruit: pick 1, 3, 5, or 10 fruit, or Dice, Bomb, and Tally from one row
-  - Speed: drag the Slow to Fast slider to change the tick rate during play
+  - Speed: drag the 0.4x to 2.0x slider to change the tick rate; 1.0x is normal
 - Snake tab
   - Body and pattern: Cubes or Serpent, with Solid, Checkered, or Spotted patterns
   - Colors: set separate Head, Main, and Accent colors
@@ -36,7 +36,7 @@ The start screen pins a full-height settings rail to the left edge and keeps the
   - Display: toggle the cell grid and the death popup
   - Mods: toggle Mouse steer, Run timer, and Danger outlines
 
-The first fruit always spawns two cells in front of the snake (one cell in tight arenas). Every fruit after that is placed randomly in free space.
+The first fruit always spawns directly in front of the snake, one cell ahead. If that cell is blocked it falls back to two cells ahead, then to any free cell. Every fruit after that is placed randomly in free space.
 
 ## Fruit counts
 
@@ -72,6 +72,13 @@ The first fruit always spawns two cells in front of the snake (one cell in tight
 - Blender: mix two or more rules into one run
 
 Blender presets pair Wall with Poison, Wall with Mines, Winged with Magnet, Shield with Arrow, Gate with Bridge, Portal with Wall, and Twin with Statue, or pick a random mix.
+
+## Mod modes
+
+- Chess: fruit spawn as white and black chess pieces. Eating a piece of the other color captures it, takes its point value, and grows you an extra segment
+- Candy: every fruit grows you by a random two to five segments
+
+The Chess and Candy modes come from the Google Snake Mod Loader, and the mod toggles for Mouse steer, Run timer, and Danger outlines follow the same loader's mods.
 
 ## Files
 

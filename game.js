@@ -80,8 +80,23 @@
     gate: { label: 'Gate', hint: 'Gates shift you across the arena.' },
     bridge: { label: 'Bridge', hint: 'Bridge tiles carry you one cell further.' },
     peaceful: { label: 'Peaceful', hint: 'You cannot die. Fill the arena to win.' },
+    chess: { label: 'Chess', hint: 'Fruit are chess pieces. Capture the other color and take its move.' },
+    candy: { label: 'Candy', hint: 'Every fruit is a sugar rush that grows you by a random amount.' },
     blender: { label: 'Blender', hint: 'Mix two or more rules into one run.' }
   });
+
+  const CHESS_PIECES = Object.freeze({
+    pawn: { label: 'Pawn', value: 10, ring: 0xffd24a },
+    knight: { label: 'Knight', value: 20, ring: 0x8fd8ff },
+    bishop: { label: 'Bishop', value: 25, ring: 0xc69bff },
+    rook: { label: 'Rook', value: 30, ring: 0xff9f5a },
+    queen: { label: 'Queen', value: 40, ring: 0xff6f9c },
+    king: { label: 'King', value: 50, ring: 0xff5a5a }
+  });
+
+  const CANDY_COLORS = Object.freeze([
+    0xff6f9c, 0xffb347, 0xffe066, 0x7ee787, 0x6fd6ff, 0xc7a6ff
+  ]);
 
   const FRUIT_COUNTS = Object.freeze({
     '1': { label: '1 fruit', count: 1 },
@@ -268,6 +283,7 @@
     accentColorInput: document.getElementById('accent-color'),
     skinPreviewButton: document.getElementById('skin-preview-button'),
     speedSlider: document.getElementById('speed-slider'),
+    speedFill: document.getElementById('speed-fill'),
     speedReadout: document.getElementById('speed-readout'),
     modeHint: document.getElementById('mode-hint'),
     modeTrigger: document.getElementById('mode-trigger'),
@@ -352,6 +368,7 @@
   let serpentBodyMesh = null;
   let serpentTail = null;
   let serpentCapGeometry = null;
+  let serpentBlobGeometry = null;
   let serpentTongue = null;
   let serpentNeedsUpdate = true;
   let serpentChainCount = 0;
@@ -572,6 +589,8 @@
       mines: [],
       shields: [],
       blenderModes: [],
+      chessColor: 'w',
+      chessPiece: 'pawn',
       diceRoll: 0,
       mineTimer: 0,
       mineCell: null
@@ -1309,7 +1328,8 @@
   function initSnakeAssets() {
     bodyGeometry = new THREE.RoundedBoxGeometry(0.82, 0.82, 0.82, 2, 0.16);
     headGeometry = new THREE.RoundedBoxGeometry(0.94, 0.94, 0.94, 3, 0.2);
-    serpentCapGeometry = new THREE.SphereGeometry(1, 12, 8);
+    serpentCapGeometry = new THREE.SphereGeometry(1, 16, 12);
+    serpentBlobGeometry = new THREE.SphereGeometry(1, 20, 14);
 
     bodyMaterial = new THREE.MeshStandardMaterial({
       roughness: 0.4,
@@ -1437,6 +1457,11 @@
     return 0.96 - 0.17 * ratio * ratio;
   }
 
+  function bodyScaleFor(index, length) {
+    if (isHollowSegment(index)) return 0;
+    return targetScaleFor(index, length);
+  }
+
   function setSnakeTargets(fromCells, toCells) {
     snakeFrom = fromCells.map(cellWorld);
     snakeTo = toCells.map(cellWorld);
@@ -1500,7 +1525,7 @@
 
       snakeMeshes.forEach((mesh, index) => {
         mesh.position.copy(snakeTo[index]);
-        mesh.scale.setScalar(index === 0 ? 1 : targetScaleFor(index, game.snake.length));
+        mesh.scale.setScalar(index === 0 ? 1 : bodyScaleFor(index, game.snake.length));
       });
 
       applyFrameToQuaternion(game, headTargetQuat);
@@ -1561,9 +1586,58 @@
     const uvs = [];
     const indices = [];
     const center = new THREE.Vector3();
-    const breaks = game.snakeBreaks.filter((index) => index > 0 && index < points.length);
     let chainCount = 0;
 
+    if (modeOn('cheese')) {
+      const blobSource = serpentBlobGeometry || serpentCapGeometry;
+      const capPosition = blobSource && blobSource.attributes.position;
+      const capUv = blobSource && blobSource.attributes.uv;
+      const capIndex = blobSource && blobSource.index;
+      let blobs = 0;
+      if (capPosition && capUv && capIndex) {
+        for (let i = 1; i < points.length; i += 1) {
+          if (isHollowSegment(i)) continue;
+          const globalT = total > 0 ? i / total : 0;
+          const taper = 1 - 0.38 * globalT;
+          const blobRadius = radius * taper * 1.18;
+          const point = points[i];
+          const base = positions.length / 3;
+          for (let v = 0; v < capPosition.count; v += 1) {
+            positions.push(
+              point.x + capPosition.getX(v) * blobRadius,
+              point.y + capPosition.getY(v) * blobRadius,
+              point.z + capPosition.getZ(v) * blobRadius
+            );
+            uvs.push(globalT, capUv.getY(v));
+          }
+          for (let t = 0; t < capIndex.count; t += 1) {
+            indices.push(capIndex.getX(t) + base);
+          }
+          blobs += 1;
+        }
+      }
+
+      const cheeseGeometry = new THREE.BufferGeometry();
+      cheeseGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      cheeseGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      cheeseGeometry.setIndex(indices);
+      cheeseGeometry.computeVertexNormals();
+
+      serpentBodyMesh.geometry.dispose();
+      serpentBodyMesh.geometry = cheeseGeometry;
+      serpentBodyMesh.visible = positions.length > 0;
+      serpentChainCount = blobs;
+
+      const tailIndex = points.length - 1;
+      serpentTail.position.copy(points[tailIndex]);
+      serpentTail.scale.setScalar(radius * 0.62);
+      serpentTail.visible = blobs > 0 && !isHollowSegment(tailIndex);
+
+      serpentNeedsUpdate = false;
+      return;
+    }
+
+    const breaks = game.snakeBreaks.filter((index) => index > 0 && index < points.length);
     const addTube = (start, end) => {
       if (end <= start) return;
       const chainPoints = points.slice(start, end + 1);
@@ -1671,7 +1745,7 @@
     } else {
       snakeMeshes.forEach((mesh, index) => {
         mesh.position.copy(snakeTo[index]);
-        mesh.scale.setScalar(index === 0 ? 1 : targetScaleFor(index, game.snake.length));
+        mesh.scale.setScalar(index === 0 ? 1 : bodyScaleFor(index, game.snake.length));
         if (index === 0) {
           applyFrameToQuaternion(game, headTargetQuat);
           mesh.quaternion.copy(headTargetQuat);
@@ -2191,6 +2265,10 @@
     return settings.fruitCount === 'tally';
   }
 
+  function isHollowSegment(index) {
+    return modeOn('cheese') && index % 2 === 1;
+  }
+
   function cellKey(cell) {
     return cell.x + ',' + cell.y + ',' + cell.z;
   }
@@ -2343,7 +2421,30 @@
   function fruitSpawnType() {
     if (tallyOn()) return 'apple';
     if (modeOn('dimension')) return 'dimension';
+    if (modeOn('chess')) return 'chess';
+    if (modeOn('candy')) return 'candy';
     return 'apple';
+  }
+
+  function chessPieceName() {
+    const names = Object.keys(CHESS_PIECES);
+    return names[Math.floor(Math.random() * names.length)];
+  }
+
+  function decorateFruit(fruit) {
+    if (!fruit) return fruit;
+    if (fruit.type === 'chess') {
+      fruit.piece = fruit.piece || chessPieceName();
+      fruit.side = fruit.side || (Math.random() < 0.5 ? 'w' : 'b');
+      const piece = CHESS_PIECES[fruit.piece] || CHESS_PIECES.pawn;
+      fruit.value = piece.value;
+    } else if (fruit.type === 'candy') {
+      if (typeof fruit.candyIndex !== 'number') {
+        fruit.candyIndex = Math.floor(Math.random() * CANDY_COLORS.length);
+      }
+      fruit.value = 10;
+    }
+    return fruit;
   }
 
   function acquireFruitVisual() {
@@ -2381,6 +2482,20 @@
         emissive = 0x0a1014;
         ringColor = 0x50606a;
       }
+    } else if (fruit.type === 'chess') {
+      const piece = CHESS_PIECES[fruit.piece] || CHESS_PIECES.pawn;
+      const isWhite = fruit.side !== 'b';
+      bodyColor = isWhite ? 0xf3f0e6 : 0x2b2f38;
+      emissive = isWhite ? 0x2a2822 : 0x05070a;
+      ringColor = piece.ring;
+      outlineColor = piece.ring;
+      leafVisible = false;
+    } else if (fruit.type === 'candy') {
+      const candyColor = CANDY_COLORS[fruit.candyIndex % CANDY_COLORS.length];
+      bodyColor = candyColor;
+      emissive = new THREE.Color(candyColor).multiplyScalar(0.24).getHex();
+      ringColor = candyColor;
+      outlineColor = candyColor;
     }
 
     if (!fruit.edible) {
@@ -2394,6 +2509,8 @@
       ringColor = 0x9c7a42;
       outlineColor = 0x9c7a42;
     }
+
+    parts.stem.visible = leafVisible;
 
     parts.leaf.visible = leafVisible;
 
@@ -2447,6 +2564,7 @@
       fruit.value = 15;
     }
 
+    decorateFruit(fruit);
     fruit.visual.position.copy(cellWorld(fruit.cell));
     fruit.visual.userData.pivot.rotation.set(0, 0, 0);
     configureFruitVisual(fruit);
@@ -2681,11 +2799,11 @@
     const initialExtra = { initial: true };
     if (dimensionMode) initialExtra.dimension = 0;
     let first = null;
-    if (isInside(farAhead) && !isBlockedCell(farAhead, { fruits: false })) {
-      first = spawnFruitAt(farAhead, type, initialExtra);
-    }
-    if (!first && isInside(ahead) && !isBlockedCell(ahead, { fruits: false })) {
+    if (isInside(ahead) && !isBlockedCell(ahead, { fruits: false })) {
       first = spawnFruitAt(ahead, type, initialExtra);
+    }
+    if (!first && isInside(farAhead) && !isBlockedCell(farAhead, { fruits: false })) {
+      first = spawnFruitAt(farAhead, type, initialExtra);
     }
     if (!first) {
       const fallback = randomFreeCell(1);
@@ -3571,7 +3689,15 @@
           });
         }
 
-        const growth = modeOn('cheese') ? 2 : 1;
+        let growth = modeOn('cheese') ? 2 : 1;
+        if (modeOn('chess')) {
+          const side = fruit.side === 'b' ? 'b' : 'w';
+          const captured = side !== game.modeState.chessColor;
+          game.modeState.chessColor = side;
+          game.modeState.chessPiece = fruit.piece || 'pawn';
+          if (captured) growth += 1;
+        }
+        if (modeOn('candy')) growth = 2 + Math.floor(Math.random() * 4);
         game.snake = [next, ...game.snake];
         for (let i = 1; i < growth; i += 1) {
           game.snake.push(cloneCell(game.snake[game.snake.length - 1]));
@@ -3761,7 +3887,9 @@
         const index = Math.max(0, Math.min(SPEED_ORDER.length - 1, Number(els.speedSlider.value) || 0));
         const key = SPEED_ORDER[index] || 'x10';
         const label = (SPEEDS[key] || SPEEDS.x10).label;
-        els.speedSlider.style.setProperty('--fill', (index / (SPEED_ORDER.length - 1)) * 100 + '%');
+        if (els.speedFill) {
+          els.speedFill.style.width = (index / (SPEED_ORDER.length - 1)) * 100 + '%';
+        }
         els.speedSlider.setAttribute('aria-valuetext', label);
         if (els.speedReadout) els.speedReadout.textContent = label;
         return key;
@@ -3984,7 +4112,9 @@
       const index = Math.max(0, SPEED_ORDER.indexOf(speedKey));
       const label = SPEEDS[speedKey].label;
       els.speedSlider.value = String(index);
-      els.speedSlider.style.setProperty('--fill', (index / (SPEED_ORDER.length - 1)) * 100 + '%');
+      if (els.speedFill) {
+        els.speedFill.style.width = (index / (SPEED_ORDER.length - 1)) * 100 + '%';
+      }
       els.speedSlider.setAttribute('aria-valuetext', label);
       if (els.speedReadout) els.speedReadout.textContent = label;
     }
@@ -4420,7 +4550,7 @@
         mesh.position.copy(snakeVisualPoints[index]);
       }
 
-      const targetScale = index === 0 ? 1 : targetScaleFor(index, game.snake.length);
+      const targetScale = index === 0 ? 1 : bodyScaleFor(index, game.snake.length);
       const nextScale = damp(mesh.scale.x, targetScale, 12, dt);
       mesh.scale.setScalar(nextScale);
 
@@ -5013,7 +5143,10 @@
             dimension: fruit.dimension,
             poison: fruit.poison,
             portal: fruit.portal,
-            pairId: fruit.pairId
+            pairId: fruit.pairId,
+            piece: fruit.piece || null,
+            side: fruit.side || null,
+            candyIndex: typeof fruit.candyIndex === 'number' ? fruit.candyIndex : null
           })),
           walls: game.walls.map((wall) => ({
             x: wall.x, y: wall.y, z: wall.z, kind: wall.kind
@@ -5041,6 +5174,9 @@
           mines: game.modeState.mines.map((mine) => cloneCell(mine.cell)),
           shields: game.modeState.shields.map((shield) => cloneCell(shield.cell)),
           mineTimer: game.modeState.mineTimer,
+          blenderModes: game.modeState.blenderModes.slice(),
+          chessColor: game.modeState.chessColor,
+          chessPiece: game.modeState.chessPiece,
           cameraMode,
           size: { x: settings.sizeX, y: settings.sizeY, z: settings.sizeZ },
           settings: getSettingsSnapshot()
@@ -5170,6 +5306,9 @@
 
         commitSettings(structural);
         return getSettingsSnapshot();
+      },
+      snakeMeshScales() {
+        return snakeMeshes.map((mesh) => Number(mesh.scale.x.toFixed(3)));
       },
       visual() {
         return {

@@ -111,7 +111,7 @@ svg {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(to bottom, rgba(5, 6, 8, 0.82), rgba(5, 6, 8, 0));
+  background: rgba(5, 6, 8, 0.55);
   pointer-events: none;
 }
 
@@ -974,11 +974,39 @@ body[data-phase="over"] .hint-bar {
   line-height: 1.2;
 }
 
-.speed-slider {
-  --fill: 50%;
-  width: 100%;
+.slider-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
   height: 24px;
   margin: -2px 0 0;
+}
+
+.slider-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: #2b2c34;
+  overflow: hidden;
+}
+
+.slider-fill {
+  display: block;
+  width: 50%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 90ms ease;
+}
+
+.speed-slider {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 24px;
+  margin: 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -989,19 +1017,13 @@ body[data-phase="over"] .hint-bar {
 .speed-slider::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--accent) 0 var(--fill), #2b2c34 var(--fill) 100%);
+  background: transparent;
 }
 
 .speed-slider::-moz-range-track {
   height: 3px;
   border-radius: 999px;
-  background: #2b2c34;
-}
-
-.speed-slider::-moz-range-progress {
-  height: 3px;
-  border-radius: 999px;
-  background: var(--accent);
+  background: transparent;
 }
 
 .speed-slider::-webkit-slider-thumb {
@@ -1132,14 +1154,27 @@ body[data-phase="over"] .hint-bar {
 }
 
 .theme-swatch {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   height: 40px;
   border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 6px solid var(--sw-b);
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--sw-a) 0%, var(--sw-b) 52%, var(--sw-c) 100%);
+  background: var(--sw-a);
   transition:
     border-color 140ms ease,
     box-shadow 140ms ease;
+}
+
+.theme-swatch::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background: var(--sw-c);
 }
 
 .theme-option:hover {
