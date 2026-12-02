@@ -159,12 +159,16 @@
                 <div class="setting-section">
                   <h3 class="section-title" id="mode-label">Game mode</h3>
                   <button class="mode-trigger" id="mode-trigger" type="button" aria-expanded="false" aria-controls="mode-menu">
-                    <span class="mode-trigger-value" id="mode-value">Classic</span>
+                    <span class="mode-trigger-label">
+                      <span class="mode-trigger-value" id="mode-value">Classic</span>
+                      <span class="mode-count" id="mode-count" hidden></span>
+                    </span>
                     <svg class="mode-trigger-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                   <p class="mode-hint" id="mode-hint">Walls and your tail are deadly.</p>
+                  <p class="mode-progress" id="mode-progress" aria-live="polite"></p>
                   <div class="mode-menu" id="mode-menu" hidden>
-                    <div class="mode-grid" data-setting="mode" role="group" aria-labelledby="mode-label" aria-describedby="mode-hint">
+                    <div class="mode-grid" data-setting="mode" role="group" aria-multiselectable="true" aria-labelledby="mode-label" aria-describedby="mode-hint">
                       <button class="option-button" type="button" data-value="classic">Classic</button>
                       <button class="option-button" type="button" data-value="wall">Wall</button>
                       <button class="option-button" type="button" data-value="portal">Portal</button>
@@ -187,21 +191,6 @@
                       <button class="option-button" type="button" data-value="gate">Gate</button>
                       <button class="option-button" type="button" data-value="bridge">Bridge</button>
                       <button class="option-button" type="button" data-value="peaceful">Peaceful</button>
-                      <button class="option-button" type="button" data-value="chess">Chess</button>
-                      <button class="option-button" type="button" data-value="candy">Candy</button>
-                      <button class="option-button" type="button" data-value="blender">Blender</button>
-                    </div>
-                  </div>
-                  <div class="blender-picker" id="blender-mix" data-setting="blenderMix" role="group" aria-label="Blender mix" hidden>
-                    <div class="chip-row">
-                      <button class="chip-button" type="button" data-value="wallPoison">Wall + Poison</button>
-                      <button class="chip-button" type="button" data-value="wallMines">Wall + Mines</button>
-                      <button class="chip-button" type="button" data-value="wingedMagnet">Winged + Magnet</button>
-                      <button class="chip-button" type="button" data-value="shieldArrow">Shield + Arrow</button>
-                      <button class="chip-button" type="button" data-value="gateBridge">Gate + Bridge</button>
-                      <button class="chip-button" type="button" data-value="portalWall">Portal + Wall</button>
-                      <button class="chip-button" type="button" data-value="twinStatue">Twin + Statue</button>
-                      <button class="chip-button" type="button" data-value="random">Random mix</button>
                     </div>
                   </div>
                 </div>

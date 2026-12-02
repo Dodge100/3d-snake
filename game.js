@@ -79,24 +79,20 @@
     magnet: { label: 'Magnet', hint: 'Fruit is pulled toward your head.' },
     gate: { label: 'Gate', hint: 'Gates shift you across the arena.' },
     bridge: { label: 'Bridge', hint: 'Bridge tiles carry you one cell further.' },
-    peaceful: { label: 'Peaceful', hint: 'You cannot die. Fill the arena to win.' },
-    chess: { label: 'Chess', hint: 'Fruit are chess pieces. Capture the other color and take its move.' },
-    candy: { label: 'Candy', hint: 'Every fruit is a sugar rush that grows you by a random amount.' },
-    blender: { label: 'Blender', hint: 'Mix two or more rules into one run.' }
+    peaceful: { label: 'Peaceful', hint: 'You cannot die. Fill the arena to win.' }
   });
 
-  const CHESS_PIECES = Object.freeze({
-    pawn: { label: 'Pawn', value: 10, ring: 0xffd24a },
-    knight: { label: 'Knight', value: 20, ring: 0x8fd8ff },
-    bishop: { label: 'Bishop', value: 25, ring: 0xc69bff },
-    rook: { label: 'Rook', value: 30, ring: 0xff9f5a },
-    queen: { label: 'Queen', value: 40, ring: 0xff6f9c },
-    king: { label: 'King', value: 50, ring: 0xff5a5a }
+  // Legacy Blender presets, kept only so saved settings migrate cleanly.
+  const LEGACY_MODE_MIXES = Object.freeze({
+    wallPoison: ['wall', 'poison'],
+    wallMines: ['wall', 'minesweeper'],
+    wingedMagnet: ['winged', 'magnet'],
+    shieldArrow: ['shield', 'arrow'],
+    gateBridge: ['gate', 'bridge'],
+    portalWall: ['portal', 'wall'],
+    twinStatue: ['twin', 'statue'],
+    random: []
   });
-
-  const CANDY_COLORS = Object.freeze([
-    0xff6f9c, 0xffb347, 0xffe066, 0x7ee787, 0x6fd6ff, 0xc7a6ff
-  ]);
 
   const FRUIT_COUNTS = Object.freeze({
     '1': { label: '1 fruit', count: 1 },
@@ -106,17 +102,6 @@
     dice: { label: 'Dice' },
     bomb: { label: 'Bomb' },
     tally: { label: 'Tally' }
-  });
-
-  const BLENDER_MIXES = Object.freeze({
-    wallPoison: { label: 'Wall + Poison', modes: ['wall', 'poison'] },
-    wallMines: { label: 'Wall + Mines', modes: ['wall', 'minesweeper'] },
-    wingedMagnet: { label: 'Winged + Magnet', modes: ['winged', 'magnet'] },
-    shieldArrow: { label: 'Shield + Arrow', modes: ['shield', 'arrow'] },
-    gateBridge: { label: 'Gate + Bridge', modes: ['gate', 'bridge'] },
-    portalWall: { label: 'Portal + Wall', modes: ['portal', 'wall'] },
-    twinStatue: { label: 'Twin + Statue', modes: ['twin', 'statue'] },
-    random: { label: 'Random mix', modes: [] }
   });
 
   const CONTROL_MODES = Object.freeze({
@@ -288,9 +273,9 @@
     modeHint: document.getElementById('mode-hint'),
     modeTrigger: document.getElementById('mode-trigger'),
     modeValue: document.getElementById('mode-value'),
+    modeCount: document.getElementById('mode-count'),
+    modeProgress: document.getElementById('mode-progress'),
     modeMenu: document.getElementById('mode-menu'),
-    blenderGroup: document.getElementById('blender-mix'),
-    blenderSelect: document.getElementById('blender-mix'),
     timerStat: document.getElementById('timer-stat'),
     timerDivider: document.getElementById('timer-divider'),
     timerValue: document.getElementById('timer-value'),
@@ -588,9 +573,6 @@
       arrows: [],
       mines: [],
       shields: [],
-      blenderModes: [],
-      chessColor: 'w',
-      chessPiece: 'pawn',
       diceRoll: 0,
       mineTimer: 0,
       mineCell: null
@@ -599,7 +581,7 @@
 
   function bestTimeKey() {
     return [
-      settings.mode,
+      settings.modes.slice().sort().join('+') || 'classic',
       settings.fruitCount,
       settings.sizeX + 'x' + settings.sizeY + 'x' + settings.sizeZ
     ].join(':');
@@ -639,6 +621,37 @@
     return legacy[value] || 'x10';
   }
 
+  // Modes are a set, not a single choice. Any combination can be active at
+  // once, and an empty set means plain Classic.
+  function sanitizeModeKey(key) {
+    if (typeof key !== 'string') return null;
+    if (key === 'blender') return null;
+    if (!Object.prototype.hasOwnProperty.call(MODES, key)) return null;
+    if (key === 'classic') return null;
+    return key;
+  }
+
+  function normalizeModeList(list) {
+    const seen = [];
+    (Array.isArray(list) ? list : []).forEach((key) => {
+      const clean = sanitizeModeKey(key);
+      if (clean && seen.indexOf(clean) === -1) seen.push(clean);
+    });
+    return seen.length ? seen : ['classic'];
+  }
+
+  function normalizeModes(stored) {
+    if (Array.isArray(stored.modes)) return normalizeModeList(stored.modes);
+
+    // Migrate the old single-mode settings, including Blender presets.
+    if (stored.mode === 'blender') {
+      const preset = LEGACY_MODE_MIXES[stored.blenderMix];
+      if (preset && preset.length) return normalizeModeList(preset);
+      return normalizeModeList([]);
+    }
+    return normalizeModeList(stored.mode ? [stored.mode] : []);
+  }
+
   function loadSettings() {
     let stored = {};
     try {
@@ -654,9 +667,8 @@
       sizeY: sanitizeSize(stored.sizeY, DEFAULT_SIZE.y),
       sizeZ: sanitizeSize(stored.sizeZ, DEFAULT_SIZE.z),
       speed: normalizeSpeed(stored.speed),
-      mode: MODES[stored.mode] ? stored.mode : 'classic',
+      modes: normalizeModes(stored),
       fruitCount: FRUIT_COUNTS[stored.fruitCount] ? stored.fruitCount : '1',
-      blenderMix: BLENDER_MIXES[stored.blenderMix] ? stored.blenderMix : 'wallPoison',
       control: CONTROL_MODES[stored.control] ? stored.control : 'keyboard',
       timer: stored.timer === true,
       danger: stored.danger === true,
@@ -681,9 +693,8 @@
       sizeY: settings.sizeY,
       sizeZ: settings.sizeZ,
       speed: settings.speed,
-      mode: settings.mode,
+      modes: settings.modes.slice(),
       fruitCount: settings.fruitCount,
-      blenderMix: settings.blenderMix,
       control: settings.control,
       timer: settings.timer,
       danger: settings.danger,
@@ -2235,30 +2246,27 @@
     syncCameraUI();
   }
 
-  function activeModes() {
-    if (settings.mode !== 'blender') return [settings.mode];
-    if (!game.modeState.blenderModes.length) {
-      const mix = BLENDER_MIXES[settings.blenderMix] || BLENDER_MIXES.wallPoison;
-      if (mix.modes.length) {
-        game.modeState.blenderModes = mix.modes.slice();
-      } else {
-        const pool = Object.keys(MODES).filter((key) =>
-          key !== 'blender' && key !== 'classic' && key !== 'peaceful'
-        );
-        for (let i = pool.length - 1; i > 0; i -= 1) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const swap = pool[i];
-          pool[i] = pool[j];
-          pool[j] = swap;
-        }
-        game.modeState.blenderModes = pool.slice(0, 2);
-      }
-    }
-    return game.modeState.blenderModes;
+  function modeOn(name) {
+    if (!name || name === 'classic') return false;
+    return settings.modes.indexOf(name) !== -1;
   }
 
-  function modeOn(name) {
-    return activeModes().indexOf(name) !== -1;
+  function modeCount() {
+    return settings.modes.filter((key) => key !== 'classic').length;
+  }
+
+  // Classic is the absence of rules, so it never mixes with anything else.
+  function toggleMode(key) {
+    if (!sanitizeModeKey(key) && key !== 'classic') return;
+    if (key === 'classic') {
+      settings.modes = ['classic'];
+      return;
+    }
+    const next = settings.modes.filter((item) => item !== 'classic');
+    const index = next.indexOf(key);
+    if (index === -1) next.push(key);
+    else next.splice(index, 1);
+    settings.modes = next.length ? next : ['classic'];
   }
 
   function tallyOn() {
@@ -2296,7 +2304,8 @@
   function isBlockedCell(cell, options) {
     const opts = options || {};
     if (!isInside(cell)) return true;
-    if (opts.snake !== false && game.snake.some((segment) => sameCell(segment, cell))) return true;
+    if (opts.snake !== false && game.snake.some((segment, index) =>
+      !isHollowSegment(index) && sameCell(segment, cell))) return true;
     if (opts.walls !== false && wallAt(cell)) return true;
     if (opts.fruits !== false && game.fruits.some((fruit) => sameCell(fruit.cell, cell))) return true;
     if (opts.mirror !== false && game.mirrorSnake.some((segment) => sameCell(segment, cell))) return true;
@@ -2421,30 +2430,7 @@
   function fruitSpawnType() {
     if (tallyOn()) return 'apple';
     if (modeOn('dimension')) return 'dimension';
-    if (modeOn('chess')) return 'chess';
-    if (modeOn('candy')) return 'candy';
     return 'apple';
-  }
-
-  function chessPieceName() {
-    const names = Object.keys(CHESS_PIECES);
-    return names[Math.floor(Math.random() * names.length)];
-  }
-
-  function decorateFruit(fruit) {
-    if (!fruit) return fruit;
-    if (fruit.type === 'chess') {
-      fruit.piece = fruit.piece || chessPieceName();
-      fruit.side = fruit.side || (Math.random() < 0.5 ? 'w' : 'b');
-      const piece = CHESS_PIECES[fruit.piece] || CHESS_PIECES.pawn;
-      fruit.value = piece.value;
-    } else if (fruit.type === 'candy') {
-      if (typeof fruit.candyIndex !== 'number') {
-        fruit.candyIndex = Math.floor(Math.random() * CANDY_COLORS.length);
-      }
-      fruit.value = 10;
-    }
-    return fruit;
   }
 
   function acquireFruitVisual() {
@@ -2482,20 +2468,6 @@
         emissive = 0x0a1014;
         ringColor = 0x50606a;
       }
-    } else if (fruit.type === 'chess') {
-      const piece = CHESS_PIECES[fruit.piece] || CHESS_PIECES.pawn;
-      const isWhite = fruit.side !== 'b';
-      bodyColor = isWhite ? 0xf3f0e6 : 0x2b2f38;
-      emissive = isWhite ? 0x2a2822 : 0x05070a;
-      ringColor = piece.ring;
-      outlineColor = piece.ring;
-      leafVisible = false;
-    } else if (fruit.type === 'candy') {
-      const candyColor = CANDY_COLORS[fruit.candyIndex % CANDY_COLORS.length];
-      bodyColor = candyColor;
-      emissive = new THREE.Color(candyColor).multiplyScalar(0.24).getHex();
-      ringColor = candyColor;
-      outlineColor = candyColor;
     }
 
     if (!fruit.edible) {
@@ -2564,7 +2536,6 @@
       fruit.value = 15;
     }
 
-    decorateFruit(fruit);
     fruit.visual.position.copy(cellWorld(fruit.cell));
     fruit.visual.userData.pivot.rotation.set(0, 0, 0);
     configureFruitVisual(fruit);
@@ -3302,8 +3273,50 @@
     };
   }
 
+  // A gliding fruit is a solid object. It bounces off walls, the snake body and
+  // every other fruit instead of drifting through them. The test is a real
+  // distance check rather than a cell comparison, because a fruit can clip the
+  // edge of a neighbouring cell without ever sharing its centre.
+  const FRUIT_SOLID_RADIUS = 0.74;
+
+  function fruitContactsSolid(fruit) {
+    const pos = fruit.pos;
+    if (!pos) return false;
+
+    if (wallAt(wingedFruitCell(pos))) return true;
+
+    const fruitHit = FRUIT_SOLID_RADIUS;
+    for (let i = 0; i < game.fruits.length; i += 1) {
+      const other = game.fruits[i];
+      if (other === fruit) continue;
+      const otherPos = other.pos || other.cell;
+      if (Math.hypot(otherPos.x - pos.x, otherPos.y - pos.y, otherPos.z - pos.z) < fruitHit) {
+        return true;
+      }
+    }
+
+    const bodyHit = FRUIT_SOLID_RADIUS;
+    for (let i = 1; i < game.snake.length; i += 1) {
+      if (isHollowSegment(i)) continue;
+      const segment = game.snake[i];
+      if (Math.hypot(segment.x - pos.x, segment.y - pos.y, segment.z - pos.z) < bodyHit) {
+        return true;
+      }
+    }
+
+    if (modeOn('yinyang')) {
+      for (let i = 0; i < game.mirrorSnake.length; i += 1) {
+        const segment = game.mirrorSnake[i];
+        if (Math.hypot(segment.x - pos.x, segment.y - pos.y, segment.z - pos.z) < bodyHit) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
   function stepWingedAxis(fruit, axis, delta, min, max) {
-    const before = wingedFruitCell(fruit.pos);
     const previous = fruit.pos[axis];
     let next = previous + delta;
     if (next < min) {
@@ -3313,11 +3326,72 @@
       next = max;
       fruit.vel[axis] = -Math.abs(fruit.vel[axis]);
     }
+
     fruit.pos[axis] = next;
-    const after = wingedFruitCell(fruit.pos);
-    if (!sameCell(after, before) && wallAt(after) && !wallAt(before)) {
+    if (fruitContactsSolid(fruit)) {
       fruit.pos[axis] = previous;
       fruit.vel[axis] = -fruit.vel[axis];
+    }
+  }
+
+  // The snake moves on the tick, the fruit moves on the frame, so a body segment
+  // can sweep into a fruit that was legal a moment ago. Push the fruit back out
+  // along the shortest escape route so nothing ever renders inside the body.
+  function separateFruitFromSolids(fruit) {
+    const pos = fruit.pos;
+    if (!pos) return;
+
+    const limit = FRUIT_SOLID_RADIUS;
+    const bounds = wingedBounds();
+    let pushX = 0;
+    let pushY = 0;
+    let pushZ = 0;
+    let worst = 0;
+
+    const consider = (target) => {
+      const dx = pos.x - target.x;
+      const dy = pos.y - target.y;
+      const dz = pos.z - target.z;
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance >= limit) return;
+      const overlap = limit - distance;
+      if (overlap <= worst) return;
+      worst = overlap;
+      if (distance > 0.0001) {
+        pushX = dx / distance;
+        pushY = dy / distance;
+        pushZ = dz / distance;
+      } else {
+        pushX = 1;
+        pushY = 0;
+        pushZ = 0;
+      }
+    };
+
+    for (let i = 1; i < game.snake.length; i += 1) {
+      if (isHollowSegment(i)) continue;
+      consider(game.snake[i]);
+    }
+    if (modeOn('yinyang')) {
+      game.mirrorSnake.forEach(consider);
+    }
+    game.fruits.forEach((other) => {
+      if (other === fruit) return;
+      const otherPos = other.pos || other.cell;
+      consider(otherPos);
+    });
+
+    if (worst <= 0) return;
+
+    const escape = worst + 0.02;
+    pos.x = clamp(pos.x + pushX * escape, bounds.minX, bounds.maxX);
+    pos.y = clamp(pos.y + pushY * escape, bounds.minY, bounds.maxY);
+    pos.z = clamp(pos.z + pushZ * escape, bounds.minZ, bounds.maxZ);
+
+    if (fruit.vel) {
+      fruit.vel.x = pushX * Math.abs(fruit.vel.x) + pushX * 0.35;
+      fruit.vel.y = pushY * Math.abs(fruit.vel.y) + pushY * 0.35;
+      fruit.vel.z = pushZ * Math.abs(fruit.vel.z) + pushZ * 0.35;
     }
   }
 
@@ -3345,6 +3419,7 @@
       for (let i = 0; i < steps; i += 1) {
         stepWingedFruit(fruit, stepDt);
       }
+      separateFruitFromSolids(fruit);
       const cell = wingedFruitCell(fruit.pos);
       if (!sameCell(cell, fruit.cell)) {
         fruit.cell = cell;
@@ -3689,15 +3764,7 @@
           });
         }
 
-        let growth = modeOn('cheese') ? 2 : 1;
-        if (modeOn('chess')) {
-          const side = fruit.side === 'b' ? 'b' : 'w';
-          const captured = side !== game.modeState.chessColor;
-          game.modeState.chessColor = side;
-          game.modeState.chessPiece = fruit.piece || 'pawn';
-          if (captured) growth += 1;
-        }
-        if (modeOn('candy')) growth = 2 + Math.floor(Math.random() * 4);
+        const growth = modeOn('cheese') ? 2 : 1;
         game.snake = [next, ...game.snake];
         for (let i = 1; i < growth; i += 1) {
           game.snake.push(cloneCell(game.snake[game.snake.length - 1]));
@@ -3917,10 +3984,6 @@
         event.preventDefault();
         setModeMenuOpen(false, true);
       });
-      els.modeMenu.addEventListener('click', (event) => {
-        if (!event.target.closest('[data-value]')) return;
-        setModeMenuOpen(false, true);
-      });
       document.addEventListener('pointerdown', (event) => {
         if (els.modeMenu.hidden) return;
         if (els.modeTrigger.contains(event.target) || els.modeMenu.contains(event.target)) return;
@@ -4020,16 +4083,15 @@
     let structural = false;
     let skinChanged = false;
 
-    if (String(settings[key]) === String(value)) return;
+    if (key !== 'mode' && String(settings[key]) === String(value)) return;
 
-    if (key === 'mode' && MODES[value]) {
-      settings.mode = value;
+    if (key === 'mode') {
+      if (!MODES[value] && value !== 'classic') return;
+      toggleMode(value);
     } else if (key === 'speed' && SPEEDS[value]) {
       settings.speed = value;
     } else if (key === 'fruitCount' && FRUIT_COUNTS[value]) {
       settings.fruitCount = value;
-    } else if (key === 'blenderMix' && BLENDER_MIXES[value]) {
-      settings.blenderMix = value;
     } else if (key === 'body' && BODY_STYLES[value]) {
       settings.body = value;
       structural = true;
@@ -4089,6 +4151,20 @@
     }
   }
 
+  function modeSummaryLabel() {
+    const list = settings.modes.filter((key) => key !== 'classic');
+    if (!list.length) return 'Classic';
+    if (list.length === 1) return (MODES[list[0]] || MODES.classic).label;
+    return list.map((key) => (MODES[key] || MODES.classic).label).join(' + ');
+  }
+
+  function modeSummaryHint() {
+    const list = settings.modes.filter((key) => key !== 'classic');
+    if (!list.length) return MODES.classic.hint;
+    if (list.length === 1) return (MODES[list[0]] || MODES.classic).hint;
+    return list.length + ' rules active. Tap a mode to add or remove it.';
+  }
+
   function syncSettingsUI() {
     ['x', 'y', 'z'].forEach((axis) => {
       const input = els.sizeInputs[axis];
@@ -4103,7 +4179,10 @@
         return;
       }
       group.querySelectorAll('[data-value]').forEach((button) => {
-        button.setAttribute('aria-pressed', button.dataset.value === current ? 'true' : 'false');
+        const on = key === 'mode'
+          ? modeOn(button.dataset.value)
+          : button.dataset.value === current;
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     });
 
@@ -4117,10 +4196,6 @@
       }
       els.speedSlider.setAttribute('aria-valuetext', label);
       if (els.speedReadout) els.speedReadout.textContent = label;
-    }
-
-    if (els.blenderGroup) {
-      els.blenderGroup.hidden = settings.mode !== 'blender';
     }
 
     document.querySelectorAll('[data-mod]').forEach((input) => {
@@ -4146,15 +4221,26 @@
 
     const sizeLabel = settings.sizeX + ' x ' + settings.sizeY + ' x ' + settings.sizeZ;
     if (els.sizeSummary) els.sizeSummary.textContent = sizeLabel;
-    if (els.modeValue) {
-      els.modeValue.textContent = (MODES[settings.mode] || MODES.classic).label;
-    }
-    if (els.modeHint) {
-      els.modeHint.textContent = (MODES[settings.mode] || MODES.classic).hint || '';
-    }
+    const modeLabel = modeSummaryLabel();
+    const modeHint = modeSummaryHint();
+    if (els.modeValue) els.modeValue.textContent = modeLabel;
+    if (els.modeHint) els.modeHint.textContent = modeHint;
     const modeSelect = document.querySelector('[data-setting="mode"]');
-    if (modeSelect) {
-      modeSelect.title = (MODES[settings.mode] || MODES.classic).hint || '';
+    if (modeSelect) modeSelect.title = modeHint;
+    if (els.modeCount) {
+      const count = modeCount();
+      els.modeCount.textContent = count > 1 ? String(count) : '';
+      els.modeCount.hidden = count <= 1;
+    }
+    if (els.modeProgress) {
+      const count = modeCount();
+      if (count > 1) {
+        els.modeProgress.textContent = count + ' rules stacked. The arena applies all of them at once.';
+        els.modeProgress.hidden = false;
+      } else {
+        els.modeProgress.textContent = '';
+        els.modeProgress.hidden = true;
+      }
     }
     updateTimerUI();
     applyDangerOutlines();
@@ -5143,10 +5229,7 @@
             dimension: fruit.dimension,
             poison: fruit.poison,
             portal: fruit.portal,
-            pairId: fruit.pairId,
-            piece: fruit.piece || null,
-            side: fruit.side || null,
-            candyIndex: typeof fruit.candyIndex === 'number' ? fruit.candyIndex : null
+            pairId: fruit.pairId
           })),
           walls: game.walls.map((wall) => ({
             x: wall.x, y: wall.y, z: wall.z, kind: wall.kind
@@ -5174,9 +5257,7 @@
           mines: game.modeState.mines.map((mine) => cloneCell(mine.cell)),
           shields: game.modeState.shields.map((shield) => cloneCell(shield.cell)),
           mineTimer: game.modeState.mineTimer,
-          blenderModes: game.modeState.blenderModes.slice(),
-          chessColor: game.modeState.chessColor,
-          chessPiece: game.modeState.chessPiece,
+          modes: settings.modes.slice(),
           cameraMode,
           size: { x: settings.sizeX, y: settings.sizeY, z: settings.sizeZ },
           settings: getSettingsSnapshot()
@@ -5224,6 +5305,39 @@
         if (game.phase !== 'playing') return false;
         stepGame();
         game.lastProgress = 0;
+        return true;
+      },
+      // Test hook: install an exact snake pose so collision rules can be
+      // exercised without relying on a lucky random walk.
+      setSnake(cells) {
+        if (game.phase !== 'playing') return false;
+        if (!Array.isArray(cells) || cells.length < 1) return false;
+        const clean = cells.map((cell) => ({
+          x: Math.round(Number(cell.x)) || 0,
+          y: Math.round(Number(cell.y)) || 0,
+          z: Math.round(Number(cell.z)) || 0
+        })).filter(isInside);
+        if (!clean.length) return false;
+        game.snake = clean.map(cloneCell);
+        game.previousSnake = clean.map(cloneCell);
+        game.snakeBreaks = [];
+        snakeFrom = game.snake.map(cellWorld);
+        snakeTo = game.snake.map(cellWorld);
+        snakeVisualPoints = snakeTo.map((point) => point.clone());
+        syncSnakeMeshes();
+        serpentNeedsUpdate = true;
+        return true;
+      },
+      setDirection(direction) {
+        if (game.phase !== 'playing') return false;
+        const next = {
+          x: Math.round(Number(direction.x)) || 0,
+          y: Math.round(Number(direction.y)) || 0,
+          z: Math.round(Number(direction.z)) || 0
+        };
+        if (Math.abs(next.x) + Math.abs(next.y) + Math.abs(next.z) !== 1) return false;
+        setDirection(next);
+        game.queue = [];
         return true;
       },
       setProgress(value) {
@@ -5283,9 +5397,10 @@
           structural = true;
         }
         if (patch.speed && SPEEDS[patch.speed]) settings.speed = patch.speed;
-        if (patch.mode && MODES[patch.mode]) settings.mode = patch.mode;
+        if (patch.modes) settings.modes = normalizeModeList(patch.modes);
+        else if (patch.mode && (MODES[patch.mode] || patch.mode === 'classic')) settings.modes = [patch.mode];
+        if (patch.toggleMode) toggleMode(patch.toggleMode);
         if (patch.fruitCount && FRUIT_COUNTS[patch.fruitCount]) settings.fruitCount = patch.fruitCount;
-        if (patch.blenderMix && BLENDER_MIXES[patch.blenderMix]) settings.blenderMix = patch.blenderMix;
         if (patch.control && CONTROL_MODES[patch.control]) settings.control = patch.control;
         if (Object.prototype.hasOwnProperty.call(patch, 'timer')) settings.timer = Boolean(patch.timer);
         if (Object.prototype.hasOwnProperty.call(patch, 'danger')) settings.danger = Boolean(patch.danger);
