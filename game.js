@@ -57,6 +57,18 @@
     'x04','x05','x06','x07','x08','x09','x10','x11','x12','x13','x14','x15','x16','x17','x18','x19','x20'
   ]);
 
+  // The six outward normals of a cube. Shield mode closes most of them so the
+  // fruit sits inside a cage and can only be reached through the open faces.
+  const SHIELD_NORMALS = Object.freeze([
+    { x: 1, y: 0, z: 0 },
+    { x: -1, y: 0, z: 0 },
+    { x: 0, y: 1, z: 0 },
+    { x: 0, y: -1, z: 0 },
+    { x: 0, y: 0, z: 1 },
+    { x: 0, y: 0, z: -1 }
+  ]);
+  const SHIELD_OPEN_FACES = 2;
+
   const MODES = Object.freeze({
     classic: { label: 'Classic', hint: 'Walls and your tail are deadly.' },
     wall: { label: 'Wall', hint: 'A random block becomes a wall after every fruit.' },
@@ -73,7 +85,7 @@
     minesweeper: { label: 'Minesweeper', hint: 'Flags arm a lethal radius around them.' },
     statue: { label: 'Statue', hint: 'Your body turns to stone when you eat.' },
     light: { label: 'Light', hint: 'Only the area around your head is lit.' },
-    shield: { label: 'Shield', hint: 'Fruit is guarded by energy shields.' },
+    shield: { label: 'Shield', hint: 'Fruit sits inside a cube of energy faces; only the open sides can be entered.' },
     arrow: { label: 'Arrow', hint: 'Tiles replay your past turns.' },
     hotdog: { label: 'Hotdog', hint: 'Walls line your body and stop quick double turns.' },
     magnet: { label: 'Magnet', hint: 'Fruit is pulled toward your head.' },
@@ -1985,21 +1997,23 @@
         side: THREE.DoubleSide,
         depthWrite: false
       }),
-      shield: new THREE.RoundedBoxGeometry(0.84, 0.84, 0.84, 2, 0.08),
+      shieldFace: new THREE.PlaneGeometry(0.92, 0.92),
       shieldMaterial: new THREE.MeshStandardMaterial({
         color: 0x55d6ff,
-        roughness: 0.2,
-        metalness: 0.2,
+        roughness: 0.18,
+        metalness: 0.22,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.34,
         emissive: 0x0b3548,
-        emissiveIntensity: 0.45
+        emissiveIntensity: 0.6,
+        side: THREE.DoubleSide,
+        depthWrite: false
       }),
-      shieldEdge: new THREE.EdgesGeometry(new THREE.BoxGeometry(0.88, 0.88, 0.88)),
+      shieldEdge: new THREE.EdgesGeometry(new THREE.BoxGeometry(0.96, 0.96, 0.96)),
       shieldEdgeMaterial: new THREE.LineBasicMaterial({
         color: 0x9ceaff,
         transparent: true,
-        opacity: 0.75
+        opacity: 0.55
       }),
       mirror: new THREE.RoundedBoxGeometry(0.7, 0.7, 0.7, 2, 0.08),
       mirrorMaterial: new THREE.MeshStandardMaterial({
@@ -2125,11 +2139,26 @@
     });
 
     state.shields.forEach((shield) => {
+      const fruit = shieldFruit(shield);
+      if (!fruit) return;
       const group = new THREE.Group();
-      const box = new THREE.Mesh(modeAssets.shield, modeAssets.shieldMaterial);
-      const edge = new THREE.LineSegments(modeAssets.shieldEdge, modeAssets.shieldEdgeMaterial);
-      group.add(box, edge);
-      group.position.copy(cellWorld(shield.cell));
+      const cubeEdge = new THREE.LineSegments(modeAssets.shieldEdge, modeAssets.shieldEdgeMaterial);
+      group.add(cubeEdge);
+
+      const facing = new THREE.Vector3(0, 0, 1);
+      const normal = new THREE.Vector3();
+      shield.faces.forEach((face) => {
+        normal.set(face.x, face.y, face.z);
+        const panel = new THREE.Mesh(modeAssets.shieldFace, modeAssets.shieldMaterial);
+        panel.quaternion.setFromUnitVectors(facing, normal);
+        panel.position.copy(normal).multiplyScalar(0.46);
+        panel.userData.shieldPanel = true;
+        group.add(panel);
+      });
+
+      group.position.copy(fruitWorldPosition(fruit));
+      group.userData.fruitId = fruit.id;
+      group.userData.shield = shield;
       modeMeshes.shields.push(addModeMesh(group));
     });
 
@@ -2316,7 +2345,6 @@
     if (state.crate && sameCell(state.crate, cell)) return true;
     if (state.target && sameCell(state.target, cell)) return true;
     if (state.mines.some((mine) => sameCell(mine.cell, cell))) return true;
-    if (state.shields.some((shield) => sameCell(shield.cell, cell))) return true;
     if (state.arrows.some((arrow) => sameCell(arrow.cell, cell))) return true;
     if (state.bridges.some((bridge) => sameCell(bridge, cell))) return true;
     if (state.gates.some((gate) => sameCell(gate.a, cell) || sameCell(gate.b, cell))) return true;
@@ -2541,6 +2569,13 @@
     configureFruitVisual(fruit);
     game.fruits.push(fruit);
     if (modeOn('winged')) ensureWingedMotion(fruit);
+    if (modeOn('shield') && !fruit.poison) {
+      const shield = makeShield(fruit);
+      if (shield) {
+        game.modeState.shields.push(shield);
+        syncModeVisuals();
+      }
+    }
     updateFoodAlias();
     return fruit;
   }
@@ -2554,6 +2589,7 @@
       fruit.visual.userData.pivot.rotation.set(0, 0, 0);
       fruit.visual = null;
     }
+    dropShieldForFruit(fruit);
     updateFoodAlias();
   }
 
@@ -2726,38 +2762,145 @@
     syncModeVisuals();
   }
 
-  function addShieldsAround(fruit) {
-    if (!modeOn('shield') || !fruit || fruit.poison) return;
-    const offsets = [
-      { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 },
-      { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }
-    ];
-    for (let i = offsets.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const swap = offsets[i];
-      offsets[i] = offsets[j];
-      offsets[j] = swap;
-    }
-    let added = 0;
-    offsets.forEach((offset) => {
-      if (added >= 2) return;
-      if (game.modeState.shields.length >= 10) return;
-      const cell = {
-        x: fruit.cell.x + offset.x,
-        y: fruit.cell.y + offset.y,
-        z: fruit.cell.z + offset.z
+  // A shield is a cage of cube faces around the fruit itself. Every face is
+  // closed except the one or two that line up with a free neighbour, so the
+  // fruit can only be reached by entering through an open side.
+  //
+  // Open only faces that lead somewhere the snake can actually come from, so a
+  // caged fruit is never sealed inside the arena wall. The face pointing back
+  // toward the head is always left open, otherwise a fruit that spawns ahead of
+  // the snake would kill it on the first move.
+  function pickShieldOpen(cell, fruit) {
+    const reachable = [];
+    SHIELD_NORMALS.forEach((normal, index) => {
+      const neighbour = {
+        x: cell.x + normal.x,
+        y: cell.y + normal.y,
+        z: cell.z + normal.z
       };
-      if (isBlockedCell(cell, { fruits: false })) return;
-      game.modeState.shields.push({ cell, fruitId: fruit.id });
-      added += 1;
+      if (isInside(neighbour) && !wallAt(neighbour)) reachable.push(index);
     });
-    if (added > 0) syncModeVisuals();
+    if (!reachable.length) return [0];
+
+    // The head, not the fruit, decides which side must stay open.
+    const head = game.snake[0] || cell;
+    const delta = {
+      x: head.x - cell.x,
+      y: head.y - cell.y,
+      z: head.z - cell.z
+    };
+    const ax = Math.abs(delta.x);
+    const ay = Math.abs(delta.y);
+    const az = Math.abs(delta.z);
+    let towardHead;
+    if (ax >= ay && ax >= az) {
+      towardHead = { x: Math.sign(delta.x) || 1, y: 0, z: 0 };
+    } else if (ay >= az) {
+      towardHead = { x: 0, y: Math.sign(delta.y) || 1, z: 0 };
+    } else {
+      towardHead = { x: 0, y: 0, z: Math.sign(delta.z) || 1 };
+    }
+    const towardIndex = SHIELD_NORMALS.findIndex((normal) => sameCell(normal, towardHead));
+
+    const open = [];
+    if (towardIndex >= 0 && reachable.includes(towardIndex)) open.push(towardIndex);
+
+    const pool = reachable.filter((index) => !open.includes(index));
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const swap = pool[i];
+      pool[i] = pool[j];
+      pool[j] = swap;
+    }
+    const wanted = Math.min(SHIELD_OPEN_FACES, reachable.length);
+    while (open.length < wanted && pool.length) {
+      open.push(pool.shift());
+    }
+    if (!open.length) open.push(reachable[0]);
+    return open.sort((a, b) => a - b);
   }
 
+  function makeShield(fruit) {
+    if (!modeOn('shield') || !fruit || fruit.poison) return null;
+    const openIndices = pickShieldOpen(fruit.cell, fruit);
+    return {
+      cell: cloneCell(fruit.cell),
+      fruitId: fruit.id,
+      openIndices,
+      faces: SHIELD_NORMALS
+        .filter((normal, index) => !openIndices.includes(index))
+        .map(cloneCell)
+    };
+  }
+
+  // Cages are built once per fruit and kept while it lives, so the open faces
+  // never flip on a player who has already committed to an approach.
   function refreshShields() {
-    game.modeState.shields = [];
-    if (!modeOn('shield')) return;
-    game.fruits.forEach((fruit) => addShieldsAround(fruit));
+    if (!modeOn('shield')) {
+      game.modeState.shields = [];
+      return;
+    }
+    const fruits = game.fruits.filter((fruit) => !fruit.poison);
+    const next = [];
+    fruits.forEach((fruit) => {
+      const existing = shieldForFruit(fruit);
+      next.push(existing || makeShield(fruit));
+    });
+    game.modeState.shields = next.filter(Boolean);
+    syncModeVisuals();
+  }
+
+  function shieldForFruit(fruit) {
+    if (!fruit) return null;
+    return game.modeState.shields.find((shield) => shield.fruitId === fruit.id) || null;
+  }
+
+  function shieldFruit(shield) {
+    if (!shield) return null;
+    return game.fruits.find((fruit) => fruit.id === shield.fruitId) || null;
+  }
+
+  // The head always touches the face of the cage that points back toward it,
+  // so a fruit is protected when that particular face is closed.
+  function shieldBlocksEntry(fruit, fromCell) {
+    const shield = shieldForFruit(fruit);
+    if (!shield) return false;
+    const center = fruit.pos || fruit.cell;
+    const from = fromCell || game.snake[0];
+    const delta = {
+      x: from.x - center.x,
+      y: from.y - center.y,
+      z: from.z - center.z
+    };
+    const ax = Math.abs(delta.x);
+    const ay = Math.abs(delta.y);
+    const az = Math.abs(delta.z);
+    let entry;
+    if (ax >= ay && ax >= az) {
+      entry = { x: Math.sign(delta.x) || -1, y: 0, z: 0 };
+    } else if (ay >= az) {
+      entry = { x: 0, y: Math.sign(delta.y) || 1, z: 0 };
+    } else {
+      entry = { x: 0, y: 0, z: Math.sign(delta.z) || -1 };
+    }
+    return shield.faces.some((face) => sameCell(face, entry));
+  }
+
+  function dropShieldForFruit(fruit) {
+    if (!fruit || !game.modeState.shields.length) return;
+    const index = game.modeState.shields.findIndex((shield) => shield.fruitId === fruit.id);
+    if (index >= 0) game.modeState.shields.splice(index, 1);
+  }
+
+  // In Winged the fruit drifts off its spawn cell, so the cage has to travel
+  // with it or the rendered cube and the collision faces would drift apart.
+  function syncShieldCells() {
+    game.modeState.shields.forEach((shield) => {
+      const fruit = shieldFruit(shield);
+      if (!fruit) return;
+      const cell = fruit.winged && fruit.pos ? wingedFruitCell(fruit.pos) : fruit.cell;
+      if (!sameCell(shield.cell, cell)) shield.cell = cloneCell(cell);
+    });
   }
 
   function spawnInitialFruits() {
@@ -3425,6 +3568,7 @@
         fruit.cell = cell;
       }
     });
+    if (modeOn('shield')) syncShieldCells();
   }
 
   function stepMagnetFruits() {
@@ -3628,8 +3772,7 @@
       const blocked = !isInside(push) || wallAt(push) ||
         game.snake.some((segment) => sameCell(segment, push)) ||
         fruitAt(push) ||
-        game.modeState.mines.some((mine) => sameCell(mine.cell, push)) ||
-        game.modeState.shields.some((shield) => sameCell(shield.cell, push));
+        game.modeState.mines.some((mine) => sameCell(mine.cell, push));
       if (blocked) {
         const relocation = randomFreeCell(2);
         if (relocation) game.modeState.crate = relocation;
@@ -3651,10 +3794,12 @@
       return;
     }
 
-    if (game.modeState.shields.some((shield) => sameCell(shield.cell, next)) &&
-        !modeOn('peaceful')) {
-      endGame('shield');
-      return;
+    if (!modeOn('peaceful')) {
+      const shielded = fruitAt(next) || wingedFruitNear(next);
+      if (shielded && shieldBlocksEntry(shielded)) {
+        endGame('shield');
+        return;
+      }
     }
 
     if (modeOn('yinyang') &&
@@ -4592,6 +4737,30 @@
         ring.material.opacity = 0.26 + Math.sin(time * 4 + group.userData.phase) * 0.1;
       }
     });
+
+    updateShieldVisuals(time);
+  }
+
+  // The cage rides on the fruit, which matters in Winged where the fruit glides
+  // through the arena instead of sitting still on a cell.
+  function updateShieldVisuals(time) {
+    if (!modeMeshes.shields.length) return;
+
+    // The cage is axis aligned to match the collision faces exactly, so only the
+    // glow breathes; rotating it would lie about where the openings are.
+    const glow = 0.5 + Math.sin(time * 2.4) * 0.5;
+    if (modeAssets && modeAssets.shieldMaterial) {
+      modeAssets.shieldMaterial.opacity = 0.26 + glow * 0.16;
+    }
+    if (modeAssets && modeAssets.shieldEdgeMaterial) {
+      modeAssets.shieldEdgeMaterial.opacity = 0.4 + glow * 0.3;
+    }
+
+    modeMeshes.shields.forEach((group) => {
+      const fruit = game.fruits.find((item) => item.id === group.userData.fruitId);
+      if (!fruit) return;
+      group.position.copy(fruitWorldPosition(fruit));
+    });
   }
 
   function updateSnakeVisuals(progress, dt, time) {
@@ -5255,7 +5424,14 @@
             direction: cloneCell(arrow.direction)
           })),
           mines: game.modeState.mines.map((mine) => cloneCell(mine.cell)),
-          shields: game.modeState.shields.map((shield) => cloneCell(shield.cell)),
+          shields: game.modeState.shields.map((shield) => ({
+            cell: cloneCell(shield.cell),
+            fruitId: shield.fruitId,
+            faces: shield.faces.map(cloneCell),
+            open: SHIELD_NORMALS
+              .filter((normal, index) => shield.openIndices.includes(index))
+              .map(cloneCell)
+          })),
           mineTimer: game.modeState.mineTimer,
           modes: settings.modes.slice(),
           cameraMode,
@@ -5290,8 +5466,32 @@
             fruit.visual.position.copy(cellWorld(fruit.cell));
             fruit.visual.scale.setScalar(fruit.baseScale || 1);
           }
+          // A moved fruit needs its cage rebuilt at the new cell.
+          if (modeOn('shield')) {
+            dropShieldForFruit(fruit);
+            const shield = makeShield(fruit);
+            if (shield) game.modeState.shields.push(shield);
+            syncModeVisuals();
+          }
         }
         updateFoodAlias();
+        return true;
+      },
+      // Test hook: pin the open faces of the first cage so both the blocked and
+      // the allowed approach can be checked deterministically.
+      setShieldOpen(indices) {
+        if (game.phase !== 'playing' || !modeOn('shield')) return false;
+        const shield = game.modeState.shields[0];
+        if (!shield || !Array.isArray(indices)) return false;
+        const openIndices = indices
+          .map((value) => Math.round(Number(value)))
+          .filter((value) => value >= 0 && value < SHIELD_NORMALS.length);
+        if (!openIndices.length) return false;
+        shield.openIndices = openIndices;
+        shield.faces = SHIELD_NORMALS
+          .filter((normal, index) => !openIndices.includes(index))
+          .map(cloneCell);
+        syncModeVisuals();
         return true;
       },
       pauseTicks() {
@@ -5442,6 +5642,9 @@
           skinPreview: skinPreviewPinned || skinPreviewBlend > 0.5,
           serpentVisible: Boolean(serpentBodyMesh && serpentBodyMesh.visible),
           serpentChains: serpentChainCount,
+          shieldPositions: modeMeshes.shields.map((group) => group.position.toArray()),
+          shieldPanelCounts: modeMeshes.shields.map((group) =>
+            group.children.filter((child) => child.userData.shieldPanel).length),
           snakePoints: snakeVisualPoints.map((point) => point.toArray()),
           snakeMeshCount: snakeMeshes.length,
           pixelRatio: renderer ? renderer.getPixelRatio() : null,

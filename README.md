@@ -62,7 +62,7 @@ The first fruit always spawns directly in front of the snake, one cell ahead. If
 - Minesweeper: flags arm a lethal radius around them
 - Statue: your body turns to stone when you eat
 - Light: only the area around your head is lit
-- Shield: fruit is guarded by energy shields
+- Shield: fruit sits inside a cube of energy faces, and only its open sides can be entered
 - Arrow: tiles replay your past turns
 - Hotdog: walls line your body and stop quick double turns
 - Magnet: fruit is pulled toward your head
