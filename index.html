@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07130f">
-  <meta name="description" content="Snake 3D is a fast arcade snake game played inside a floating arena.">
+  <meta name="description" content="Snake 3D is a fast arcade snake game played inside a floating board.">
   <title>Snake 3D | Cube Arcade</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8ff5c'/%3E%3Cpath d='M42 20H28a8 8 0 0 0 0 16h8a8 8 0 0 1 0 16H22' fill='none' stroke='%2307130f' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="game-shell">
-    <canvas id="game-canvas" tabindex="0" aria-label="Snake 3D arena"></canvas>
+    <canvas id="game-canvas" tabindex="0" aria-label="Snake 3D board"></canvas>
 
     <div class="viewfinder" aria-hidden="true">
       <span class="viewfinder-corner viewfinder-corner--tl"></span>
@@ -140,35 +140,15 @@
             <div class="settings">
               <section class="tab-panel" data-settings-panel id="panel-setup" role="tabpanel" aria-labelledby="tab-setup">
                 <div class="setting-section">
-                  <div class="section-head">
-                    <h3 class="section-title">Arena</h3>
-                    <span class="setting-value" id="size-summary">9 x 9 x 9</span>
+                  <div class="setting-head">
+                    <h3 class="section-title" id="mode-label">Game mode</h3>
+                    <span class="mode-count" id="mode-count" hidden></span>
                   </div>
-                  <div class="size-row">
-                    <label class="size-field" for="size-x"><span>X</span><input id="size-x" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Arena width on X"></label>
-                    <label class="size-field" for="size-y"><span>Y</span><input id="size-y" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Arena height on Y"></label>
-                    <label class="size-field" for="size-z"><span>Z</span><input id="size-z" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Arena depth on Z"></label>
-                  </div>
-                  <div class="segmented" role="group" aria-label="Arena size presets">
-                    <button class="segment-option" type="button" data-size-preset="7,7,7" aria-label="Small arena, 7 by 7 by 7">Small</button>
-                    <button class="segment-option" type="button" data-size-preset="9,9,9" aria-label="Classic arena, 9 by 9 by 9">Classic</button>
-                    <button class="segment-option" type="button" data-size-preset="13,13,13" aria-label="Large arena, 13 by 13 by 13">Large</button>
-                  </div>
-                </div>
-
-                <div class="setting-section">
-                  <h3 class="section-title" id="mode-label">Game mode</h3>
-                  <button class="mode-trigger" id="mode-trigger" type="button" aria-expanded="false" aria-controls="mode-menu">
-                    <span class="mode-trigger-label">
-                      <span class="mode-trigger-value" id="mode-value">Classic</span>
-                      <span class="mode-count" id="mode-count" hidden></span>
-                    </span>
-                    <svg class="mode-trigger-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  </button>
+                  <ul class="mode-active" id="mode-active" aria-labelledby="mode-label"></ul>
                   <p class="mode-hint" id="mode-hint">Walls and your tail are deadly.</p>
-                  <p class="mode-progress" id="mode-progress" aria-live="polite"></p>
-                  <div class="mode-menu" id="mode-menu" hidden>
-                    <div class="mode-grid" data-setting="mode" role="group" aria-multiselectable="true" aria-labelledby="mode-label" aria-describedby="mode-hint">
+                  <div class="mode-picker">
+                    <p class="mode-picker-label">Select a rule to add or remove it</p>
+                    <div class="mode-grid" data-setting="mode" role="group" aria-multiselectable="true" aria-labelledby="mode-label">
                       <button class="option-button" type="button" data-value="classic">Classic</button>
                       <button class="option-button" type="button" data-value="wall">Wall</button>
                       <button class="option-button" type="button" data-value="portal">Portal</button>
@@ -199,14 +179,14 @@
                   <h3 class="section-title">Match</h3>
                   <div class="field" role="group" aria-labelledby="fruit-label">
                     <span class="setting-label" id="fruit-label">Fruit</span>
-                    <div class="segmented segmented--fruit" data-setting="fruitCount">
-                      <button class="segment-option" type="button" data-value="1" aria-label="1 fruit">1</button>
-                      <button class="segment-option" type="button" data-value="3" aria-label="3 fruits">3</button>
-                      <button class="segment-option" type="button" data-value="5" aria-label="5 fruits">5</button>
-                      <button class="segment-option" type="button" data-value="10" aria-label="10 fruits">10</button>
-                      <button class="segment-option" type="button" data-value="dice" aria-label="Dice rule">Dice</button>
-                      <button class="segment-option" type="button" data-value="bomb" aria-label="Bomb rule">Bomb</button>
-                      <button class="segment-option" type="button" data-value="tally" aria-label="Tally rule">Tally</button>
+                    <div class="segmented segmented--fruit" data-setting="fruitRule" aria-label="Fruit rule">
+                      <label class="fruit-amount" id="fruit-amount-field">
+                        <span class="fruit-amount-label">Amount</span>
+                        <input id="fruit-count" type="number" min="1" max="30" step="1" value="1" inputmode="numeric" aria-label="Fruit amount">
+                      </label>
+                      <button class="segment-option" type="button" data-value="dice">Dice</button>
+                      <button class="segment-option" type="button" data-value="bomb">Bomb</button>
+                      <button class="segment-option" type="button" data-value="tally">Tally</button>
                     </div>
                   </div>
                   <div class="field">
@@ -219,8 +199,9 @@
                       <input class="speed-slider" id="speed-slider" type="range" min="0" max="16" step="1" value="6" aria-labelledby="speed-label" aria-valuetext="1.0x (Normal)">
                     </div>
                     <div class="slider-scale" aria-hidden="true">
-                      <span>0.4x</span>
-                      <span>2.0x</span>
+                      <span>Slow</span>
+                      <span>Normal</span>
+                      <span>Fast</span>
                     </div>
                   </div>
                 </div>
@@ -262,16 +243,23 @@
                     </label>
                   </div>
                 </div>
-
-                <div class="setting-section">
-                  <button class="toggle-row toggle-row--button" id="skin-preview-button" type="button" aria-pressed="false">
-                    <span class="toggle-title">Zoom preview</span>
-                    <span class="toggle-track" aria-hidden="true"></span>
-                  </button>
-                </div>
               </section>
 
               <section class="tab-panel" data-settings-panel id="panel-board" role="tabpanel" aria-labelledby="tab-board" hidden>
+                <div class="setting-section">
+                  <h3 class="section-title">Board size</h3>
+                  <div class="size-row">
+                    <label class="size-field" for="size-x"><span>X</span><input id="size-x" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Board width on X"></label>
+                    <label class="size-field" for="size-y"><span>Y</span><input id="size-y" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Board height on Y"></label>
+                    <label class="size-field" for="size-z"><span>Z</span><input id="size-z" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Board depth on Z"></label>
+                  </div>
+                  <div class="segmented" role="group" aria-label="Board size presets">
+                    <button class="segment-option" type="button" data-size-preset="7,7,7" aria-label="Small board, 7 by 7 by 7">Small</button>
+                    <button class="segment-option" type="button" data-size-preset="9,9,9" aria-label="Classic board, 9 by 9 by 9">Classic</button>
+                    <button class="segment-option" type="button" data-size-preset="13,13,13" aria-label="Large board, 13 by 13 by 13">Large</button>
+                  </div>
+                </div>
+
                 <div class="setting-section">
                   <h3 class="section-title" id="theme-label">Theme</h3>
                   <div class="theme-grid" data-setting="theme" role="group" aria-labelledby="theme-label">
@@ -302,19 +290,9 @@
                 <div class="setting-section">
                   <h3 class="section-title">Mods</h3>
                   <div class="toggle-list">
-                    <label class="toggle-row" for="control-toggle">
-                      <span class="toggle-title">Mouse steer</span>
-                      <input class="toggle-input" id="control-toggle" type="checkbox" data-mod="control">
-                      <span class="toggle-track" aria-hidden="true"></span>
-                    </label>
                     <label class="toggle-row" for="timer-toggle">
                       <span class="toggle-title">Run timer</span>
                       <input class="toggle-input" id="timer-toggle" type="checkbox" data-mod="timer">
-                      <span class="toggle-track" aria-hidden="true"></span>
-                    </label>
-                    <label class="toggle-row" for="danger-toggle">
-                      <span class="toggle-title">Danger outlines</span>
-                      <input class="toggle-input" id="danger-toggle" type="checkbox" data-mod="danger">
                       <span class="toggle-track" aria-hidden="true"></span>
                     </label>
                   </div>
@@ -325,7 +303,7 @@
 
           <footer class="sidebar-foot">
             <button class="button button--primary" id="start-button" type="button">
-              <span>Enter the arena</span>
+              <span>Enter the board</span>
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </footer>
@@ -337,7 +315,7 @@
     <div class="overlay" id="pause-overlay">
       <section class="panel panel--compact" role="dialog" aria-modal="true" aria-labelledby="pause-title">
         <h2 class="screen-title" id="pause-title">Paused</h2>
-        <p class="lede">Your snake is holding position inside the arena. Take your time.</p>
+        <p class="lede">Your snake is holding position inside the board. Take your time.</p>
         <button class="button button--primary" id="resume-button" type="button">
           <span>Resume game</span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 5.6v12.8c0 .9 1 1.4 1.7.9l9.4-6.4c.7-.5.7-1.4 0-1.9L10.2 4.7c-.7-.5-1.7 0-1.7.9Z" fill="currentColor"/></svg>
@@ -352,7 +330,7 @@
     <div class="overlay" id="over-overlay">
       <section class="panel panel--compact" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <h2 class="screen-title" id="over-title">Game over</h2>
-        <p class="lede" id="over-reason">You hit the arena wall.</p>
+        <p class="lede" id="over-reason">You hit the board wall.</p>
         <div class="result-grid">
           <div class="result">
             <span>Score</span>

@@ -34,23 +34,23 @@
   };
 
   const SPEEDS = Object.freeze({
-    x04: { label: '0.4x (Turbo)', scale: 0.4 },
+    x04: { label: '0.4x (Slow)', scale: 0.4 },
     x05: { label: '0.5x', scale: 0.5 },
-    x06: { label: '0.6x (Very fast)', scale: 0.6 },
+    x06: { label: '0.6x', scale: 0.6 },
     x07: { label: '0.7x', scale: 0.7 },
-    x08: { label: '0.8x (Fast)', scale: 0.8 },
+    x08: { label: '0.8x', scale: 0.8 },
     x09: { label: '0.9x', scale: 0.9 },
     x10: { label: '1.0x (Normal)', scale: 1.0 },
     x11: { label: '1.1x', scale: 1.1 },
-    x12: { label: '1.2x (Slow)', scale: 1.2 },
+    x12: { label: '1.2x', scale: 1.2 },
     x13: { label: '1.3x', scale: 1.3 },
     x14: { label: '1.4x', scale: 1.4 },
-    x15: { label: '1.5x (Very slow)', scale: 1.5 },
+    x15: { label: '1.5x (Fast)', scale: 1.5 },
     x16: { label: '1.6x', scale: 1.6 },
     x17: { label: '1.7x', scale: 1.7 },
     x18: { label: '1.8x', scale: 1.8 },
     x19: { label: '1.9x', scale: 1.9 },
-    x20: { label: '2.0x (Crawl)', scale: 2.0 }
+    x20: { label: '2.0x (Fastest)', scale: 2.0 }
   });
 
   const SPEED_ORDER = Object.freeze([
@@ -72,12 +72,12 @@
   const MODES = Object.freeze({
     classic: { label: 'Classic', hint: 'Walls and your tail are deadly.' },
     wall: { label: 'Wall', hint: 'A random block becomes a wall after every fruit.' },
-    portal: { label: 'Portal', hint: 'Fruit pairs teleport your head across the arena.' },
+    portal: { label: 'Portal', hint: 'Fruit pairs teleport your head across the board.' },
     cheese: { label: 'Cheese', hint: 'Every other body segment is hollow, and fruit grows you twice.' },
-    borderless: { label: 'Borderless', hint: 'The arena wraps at the edges.' },
+    borderless: { label: 'Borderless', hint: 'The board wraps at the edges.' },
     twin: { label: 'Twin', hint: 'The head and tail swap after every fruit.' },
-    winged: { label: 'Winged', hint: 'Fruit glides freely through the arena.' },
-    yinyang: { label: 'Yin Yang', hint: 'A mirrored snake shares the arena with you.' },
+    winged: { label: 'Winged', hint: 'Fruit glides freely through the board.' },
+    yinyang: { label: 'Yin Yang', hint: 'A mirrored snake shares the board with you.' },
     key: { label: 'Key', hint: 'Collect the key to unlock each fruit.' },
     sokoban: { label: 'Sokoban', hint: 'Push crates onto targets to open the fruit.' },
     poison: { label: 'Poison', hint: 'Gray fruit takes control and steers you randomly.' },
@@ -89,9 +89,9 @@
     arrow: { label: 'Arrow', hint: 'Tiles replay your past turns.' },
     hotdog: { label: 'Hotdog', hint: 'Walls line your body and stop quick double turns.' },
     magnet: { label: 'Magnet', hint: 'Fruit is pulled toward your head.' },
-    gate: { label: 'Gate', hint: 'Gates shift you across the arena.' },
+    gate: { label: 'Gate', hint: 'Gates shift you across the board.' },
     bridge: { label: 'Bridge', hint: 'Bridge tiles carry you one cell further.' },
-    peaceful: { label: 'Peaceful', hint: 'You cannot die. Fill the arena to win.' }
+    peaceful: { label: 'Peaceful', hint: 'You cannot die. Fill the board to win.' }
   });
 
   // Legacy Blender presets, kept only so saved settings migrate cleanly.
@@ -106,20 +106,9 @@
     random: []
   });
 
-  const FRUIT_COUNTS = Object.freeze({
-    '1': { label: '1 fruit', count: 1 },
-    '3': { label: '3 fruits', count: 3 },
-    '5': { label: '5 fruits', count: 5 },
-    '10': { label: '10 fruits', count: 10 },
-    dice: { label: 'Dice' },
-    bomb: { label: 'Bomb' },
-    tally: { label: 'Tally' }
-  });
-
-  const CONTROL_MODES = Object.freeze({
-    keyboard: { label: 'Keyboard' },
-    mouse: { label: 'Mouse' }
-  });
+  const FRUIT_COUNT_MIN = 1;
+  const FRUIT_COUNT_MAX = 30;
+  const FRUIT_RULES = Object.freeze(['amount', 'dice', 'bomb', 'tally']);
 
   const TIME_KEY = 'snake3d.bestTimes';
 
@@ -274,20 +263,17 @@
     settingGroups: Array.from(document.querySelectorAll('[data-setting]')),
     gridToggle: document.getElementById('grid-toggle'),
     deathToggle: document.getElementById('death-toggle'),
-    sizeSummary: document.getElementById('size-summary'),
     headColorInput: document.getElementById('head-color'),
     mainColorInput: document.getElementById('main-color'),
     accentColorInput: document.getElementById('accent-color'),
-    skinPreviewButton: document.getElementById('skin-preview-button'),
     speedSlider: document.getElementById('speed-slider'),
     speedFill: document.getElementById('speed-fill'),
     speedReadout: document.getElementById('speed-readout'),
+    fruitCountInput: document.getElementById('fruit-count'),
+    fruitAmountField: document.getElementById('fruit-amount-field'),
     modeHint: document.getElementById('mode-hint'),
-    modeTrigger: document.getElementById('mode-trigger'),
-    modeValue: document.getElementById('mode-value'),
+    modeActive: document.getElementById('mode-active'),
     modeCount: document.getElementById('mode-count'),
-    modeProgress: document.getElementById('mode-progress'),
-    modeMenu: document.getElementById('mode-menu'),
     timerStat: document.getElementById('timer-stat'),
     timerDivider: document.getElementById('timer-divider'),
     timerValue: document.getElementById('timer-value'),
@@ -327,12 +313,13 @@
   const pointerTarget = { x: 0, y: 0 };
   const pointerCurrent = { x: 0, y: 0 };
   let swipe = null;
-  let mouseSteerCooldown = 0;
 
   let arenaGroup;
   let arenaEdgeMaterials = [];
   let arenaGrid = null;
   let arenaGridMaterial = null;
+  let arenaFaceGrid = null;
+  let arenaFaceGridMaterial = null;
   let arenaPanels = null;
   let arenaPanelMaterial = null;
 
@@ -369,8 +356,7 @@
   let serpentTongue = null;
   let serpentNeedsUpdate = true;
   let serpentChainCount = 0;
-  let skinPreviewPinned = false;
-  let skinPreviewUntil = 0;
+  let skinPreviewActive = false;
   let skinPreviewBlend = 0;
 
   let foodRoot;
@@ -382,8 +368,6 @@
   let wallMaterial;
   let statueMaterial;
   let hotdogMaterial;
-  let wallEdgeGeometry;
-  let dangerMaterial;
   let modeRoot;
   let modeMeshes = {};
   let modeAssets = {};
@@ -594,6 +578,7 @@
   function bestTimeKey() {
     return [
       settings.modes.slice().sort().join('+') || 'classic',
+      settings.fruitRule,
       settings.fruitCount,
       settings.sizeX + 'x' + settings.sizeY + 'x' + settings.sizeZ
     ].join(':');
@@ -629,8 +614,21 @@
 
   function normalizeSpeed(value) {
     if (SPEEDS[value]) return value;
-    const legacy = { slow: 'x15', normal: 'x10', fast: 'x06' };
+    const legacy = { slow: 'x06', normal: 'x10', fast: 'x15' };
     return legacy[value] || 'x10';
+  }
+
+  function normalizeFruitCount(value, fallback) {
+    const number = Math.round(Number(value));
+    if (Number.isFinite(number)) return clamp(number, FRUIT_COUNT_MIN, FRUIT_COUNT_MAX);
+    const safeFallback = Math.round(Number(fallback));
+    return Number.isFinite(safeFallback)
+      ? clamp(safeFallback, FRUIT_COUNT_MIN, FRUIT_COUNT_MAX)
+      : FRUIT_COUNT_MIN;
+  }
+
+  function normalizeFruitRule(value) {
+    return FRUIT_RULES.includes(value) ? value : 'amount';
   }
 
   // Modes are a set, not a single choice. Any combination can be active at
@@ -673,6 +671,9 @@
     }
 
     const legacyMain = LEGACY_COLORS[stored.color] || DEFAULT_SNAKE_COLORS.main;
+    const legacyFruitRule = ['dice', 'bomb', 'tally'].includes(stored.fruitCount)
+      ? stored.fruitCount
+      : null;
 
     return {
       sizeX: sanitizeSize(stored.sizeX, DEFAULT_SIZE.x),
@@ -680,10 +681,9 @@
       sizeZ: sanitizeSize(stored.sizeZ, DEFAULT_SIZE.z),
       speed: normalizeSpeed(stored.speed),
       modes: normalizeModes(stored),
-      fruitCount: FRUIT_COUNTS[stored.fruitCount] ? stored.fruitCount : '1',
-      control: CONTROL_MODES[stored.control] ? stored.control : 'keyboard',
+      fruitCount: normalizeFruitCount(legacyFruitRule ? 1 : stored.fruitCount, 1),
+      fruitRule: normalizeFruitRule(stored.fruitRule || legacyFruitRule),
       timer: stored.timer === true,
-      danger: stored.danger === true,
       body: BODY_STYLES[stored.body] ? stored.body : 'serpent',
       pattern: PATTERNS[stored.pattern] ? stored.pattern : 'spotted',
       headColor: normalizeHex(stored.headColor, DEFAULT_SNAKE_COLORS.head),
@@ -707,9 +707,8 @@
       speed: settings.speed,
       modes: settings.modes.slice(),
       fruitCount: settings.fruitCount,
-      control: settings.control,
+      fruitRule: settings.fruitRule,
       timer: settings.timer,
-      danger: settings.danger,
       body: settings.body,
       pattern: settings.pattern,
       headColor: settings.headColor,
@@ -726,7 +725,7 @@
   }
 
   function currentSpeed() {
-    return SPEEDS[settings.speed] || SPEEDS.normal;
+    return SPEEDS[settings.speed] || SPEEDS.x10;
   }
 
   function pixelRatioLimit() {
@@ -890,7 +889,7 @@
 
   function getIntervalForLevel(level) {
     const base = Math.max(MIN_TICK, BASE_TICK - (level - 1) * 0.018);
-    return base * currentSpeed().scale;
+    return base / currentSpeed().scale;
   }
 
   function announce(message) {
@@ -1115,6 +1114,8 @@
     arenaEdgeMaterials = [];
     arenaGrid = null;
     arenaGridMaterial = null;
+    arenaFaceGrid = null;
+    arenaFaceGridMaterial = null;
     arenaPanels = null;
     arenaPanelMaterial = null;
   }
@@ -1223,6 +1224,66 @@
     });
     arenaPanels.visible = false;
     arenaGroup.add(arenaPanels);
+
+    // First person sits inside the board, where a 3D lattice reads as lines
+    // crossing the middle of the view. Draw the cell grid on the inner walls
+    // instead so it stays readable from inside.
+    const facePositions = [];
+    const faceColors = [];
+    function addFaceLine(ax, ay, az, bx, by, bz, color) {
+      facePositions.push(ax, ay, az, bx, by, bz);
+      faceColors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+    }
+
+    const faceInset = 0.02;
+    const innerX = Math.max(0, halfX - faceInset);
+    const innerY = Math.max(0, halfY - faceInset);
+    const innerZ = Math.max(0, halfZ - faceInset);
+
+    [-innerX, innerX].forEach((x) => {
+      for (let z = 0; z <= depth; z += 1) {
+        const zz = -halfZ + z;
+        addFaceLine(x, -halfY, zz, x, halfY, zz, colorX);
+      }
+      for (let y = 0; y <= height; y += 1) {
+        const yy = -halfY + y;
+        addFaceLine(x, yy, -halfZ, x, yy, halfZ, colorX);
+      }
+    });
+    [-innerY, innerY].forEach((y) => {
+      for (let z = 0; z <= depth; z += 1) {
+        const zz = -halfZ + z;
+        addFaceLine(-halfX, y, zz, halfX, y, zz, colorY);
+      }
+      for (let x = 0; x <= width; x += 1) {
+        const xx = -halfX + x;
+        addFaceLine(xx, y, -halfZ, xx, y, halfZ, colorY);
+      }
+    });
+    [-innerZ, innerZ].forEach((z) => {
+      for (let y = 0; y <= height; y += 1) {
+        const yy = -halfY + y;
+        addFaceLine(-halfX, yy, z, halfX, yy, z, colorZ);
+      }
+      for (let x = 0; x <= width; x += 1) {
+        const xx = -halfX + x;
+        addFaceLine(xx, -halfY, z, xx, halfY, z, colorZ);
+      }
+    });
+
+    const faceGeometry = new THREE.BufferGeometry();
+    faceGeometry.setAttribute('position', new THREE.Float32BufferAttribute(facePositions, 3));
+    faceGeometry.setAttribute('color', new THREE.Float32BufferAttribute(faceColors, 3));
+    arenaFaceGridMaterial = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false
+    });
+    arenaFaceGrid = new THREE.LineSegments(faceGeometry, arenaFaceGridMaterial);
+    arenaFaceGrid.renderOrder = 2;
+    arenaFaceGrid.visible = settings.grid && effectiveCameraMode() === 'first';
+    arenaGroup.add(arenaFaceGrid);
 
     const cornerGeometry = new THREE.BoxGeometry(0.11, 0.11, 0.11);
     const cornerMaterial = new THREE.MeshBasicMaterial({
@@ -1892,20 +1953,6 @@
       emissive: 0x2b1608,
       emissiveIntensity: 0.34
     });
-    wallEdgeGeometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.92, 0.92, 0.92));
-    dangerMaterial = new THREE.LineBasicMaterial({
-      color: 0xff6b7a,
-      transparent: true,
-      opacity: 0.78
-    });
-  }
-
-  function applyDangerOutlines() {
-    wallMeshes.forEach((mesh) => {
-      mesh.children.forEach((child) => {
-        if (child.userData.dangerOutline) child.visible = settings.danger;
-      });
-    });
   }
 
   function initModeVisuals() {
@@ -2299,7 +2346,7 @@
   }
 
   function tallyOn() {
-    return settings.fruitCount === 'tally';
+    return settings.fruitRule === 'tally';
   }
 
   function isHollowSegment(index) {
@@ -2396,10 +2443,6 @@
     );
     mesh.position.copy(cellWorld(cell));
     mesh.userData.wall = wall;
-    const edge = new THREE.LineSegments(wallEdgeGeometry, dangerMaterial);
-    edge.userData.dangerOutline = true;
-    edge.visible = settings.danger;
-    mesh.add(edge);
     wallRoot.add(mesh);
     wallMeshes.set(cellKey(cell), mesh);
     return wall;
@@ -2426,10 +2469,6 @@
       );
       mesh.position.copy(cellWorld(wall));
       mesh.userData.wall = wall;
-      const edge = new THREE.LineSegments(wallEdgeGeometry, dangerMaterial);
-      edge.userData.dangerOutline = true;
-      edge.visible = settings.danger;
-      mesh.add(edge);
       wallRoot.add(mesh);
       wallMeshes.set(cellKey(wall), mesh);
     });
@@ -2630,10 +2669,9 @@
   }
 
   function desiredInitialCount() {
-    if (settings.fruitCount === 'dice' || settings.fruitCount === 'bomb') return 1;
-    if (settings.fruitCount === 'tally') return 5;
-    const entry = FRUIT_COUNTS[settings.fruitCount];
-    return entry && entry.count ? entry.count : 1;
+    if (settings.fruitRule === 'dice' || settings.fruitRule === 'bomb') return 1;
+    if (settings.fruitRule === 'tally') return 5;
+    return settings.fruitCount;
   }
 
   function spawnRandomFruit(options) {
@@ -2905,11 +2943,12 @@
 
   function spawnInitialFruits() {
     clearFruits();
-    const count = desiredInitialCount();
+    const dimensionMode = modeOn('dimension') && !tallyOn();
+    const portalPairs = modeOn('portal') && !tallyOn() && !dimensionMode;
+    const count = portalPairs ? Math.min(desiredInitialCount(), 12) : desiredInitialCount();
     const type = fruitSpawnType();
     const ahead = forwardCell();
     const farAhead = forwardCell(2);
-    const dimensionMode = modeOn('dimension') && !tallyOn();
     const initialExtra = { initial: true };
     if (dimensionMode) initialExtra.dimension = 0;
     let first = null;
@@ -2926,7 +2965,6 @@
       }
     }
 
-    const portalPairs = modeOn('portal') && !tallyOn() && !dimensionMode;
     if (first && portalPairs) spawnPortalPartner(first);
 
     if (dimensionMode) {
@@ -3011,7 +3049,7 @@
       const dimensionMode = modeOn('dimension') && !tallyOn();
       if (dimensionMode) {
         let base = 1;
-        if (settings.fruitCount === 'dice') {
+        if (settings.fruitRule === 'dice') {
           const total = logicalFruitCount();
           if (total === 0) {
             game.modeState.diceRoll = 1 + Math.floor(Math.random() * 6);
@@ -3019,25 +3057,23 @@
           } else {
             base = Math.max(1, Math.ceil(total / 2));
           }
-        } else if (settings.fruitCount === 'bomb') {
+        } else if (settings.fruitRule === 'bomb') {
           base = game.foodEaten >= 1 ? 24 : 1;
-        } else {
-          const entry = FRUIT_COUNTS[settings.fruitCount];
-          base = entry && entry.count ? entry.count : 1;
+        } else if (settings.fruitRule === 'amount') {
+          base = settings.fruitCount;
         }
         desired = base * 2;
-      } else if (settings.fruitCount === 'dice') {
+      } else if (settings.fruitRule === 'dice') {
         if (logicalFruitCount() === 0) {
           game.modeState.diceRoll = 1 + Math.floor(Math.random() * 6);
           desired = game.modeState.diceRoll;
         } else {
           desired = logicalFruitCount();
         }
-      } else if (settings.fruitCount === 'bomb') {
+      } else if (settings.fruitRule === 'bomb') {
         desired = game.foodEaten >= 1 ? 24 : 1;
-      } else {
-        const entry = FRUIT_COUNTS[settings.fruitCount];
-        desired = entry && entry.count ? entry.count : 1;
+      } else if (settings.fruitRule === 'amount') {
+        desired = settings.fruitCount;
       }
 
       if (modeOn('portal') && !tallyOn() && !dimensionMode) {
@@ -3045,7 +3081,8 @@
       }
 
       let guard = 0;
-      while (logicalFruitCount() < desired && guard < 40) {
+      const spawnGuard = Math.max(40, desired + 4);
+      while (logicalFruitCount() < desired && guard < spawnGuard) {
         guard += 1;
         if (dimensionMode) {
           if (!spawnDimensionFruit()) break;
@@ -3137,8 +3174,7 @@
   function beginGame() {
     if (game.phase === 'playing' || game.phase === 'paused') return;
 
-    skinPreviewPinned = false;
-    skinPreviewUntil = 0;
+    skinPreviewActive = false;
     skinPreviewBlend = 0;
 
     clearGameTimers();
@@ -3179,6 +3215,7 @@
 
   function showStart() {
     setPhase('start');
+    syncSkinPreviewToActiveTab();
     updateCameraProjection();
     updateCamera(0.016, elapsed);
     syncPauseButton();
@@ -3186,7 +3223,7 @@
     updateBestLabels();
     hideQuickRestart();
     openOverlay(els.startOverlay, els.startButton);
-    announce('Snake 3D. Steer a snake through a 3D arena. Eat apples, avoid the walls and your tail. Press Enter to start.');
+    announce('Snake 3D. Steer a snake through a 3D board. Eat apples, avoid the walls and your tail. Press Enter to start.');
   }
 
   function returnToStart() {
@@ -3248,12 +3285,12 @@
     syncPauseButton();
 
     const messages = {
-      wall: 'You hit the arena wall.',
+      wall: 'You hit the board wall.',
       self: 'You bit your own tail.',
       mine: 'You hit a mine.',
       shield: 'You hit a fruit shield.',
       mirror: 'You hit your mirrored twin.',
-      win: 'You filled the entire arena.'
+      win: 'You filled the entire board.'
     };
     if (els.overReason) {
       els.overReason.textContent = messages[reason] || messages.wall;
@@ -4032,7 +4069,6 @@
     const scroller = document.querySelector('.settings-scroll');
 
     const selectTab = (tab, focusTab) => {
-      setModeMenuOpen(false);
       tabs.forEach((item) => {
         const active = item === tab;
         item.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -4041,6 +4077,7 @@
       panels.forEach((panel) => {
         panel.hidden = panel.id !== tab.getAttribute('aria-controls');
       });
+      skinPreviewActive = tab.id === 'tab-snake';
       if (scroller) scroller.scrollTop = 0;
       if (focusTab) tab.focus();
     };
@@ -4063,13 +4100,9 @@
     selectTab(activeTab, false);
   }
 
-  function setModeMenuOpen(open, focusTrigger = false) {
-    if (!els.modeTrigger || !els.modeMenu) return;
-    els.modeTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    els.modeMenu.hidden = !open;
-    if (focusTrigger) {
-      els.modeTrigger.focus({ preventScroll: true });
-    }
+  function syncSkinPreviewToActiveTab() {
+    const tab = document.querySelector('[data-settings-tab][aria-selected="true"]');
+    skinPreviewActive = Boolean(tab && tab.id === 'tab-snake');
   }
 
   function initSettingsUI() {
@@ -4094,6 +4127,25 @@
       });
     });
 
+    if (els.fruitCountInput) {
+      const applyFruitCount = () => {
+        const next = normalizeFruitCount(els.fruitCountInput.value, settings.fruitCount);
+        els.fruitCountInput.value = String(next);
+        if (next === settings.fruitCount && settings.fruitRule === 'amount') return;
+        applySettingValue('fruitCount', next);
+      };
+      els.fruitCountInput.addEventListener('focus', () => {
+        if (settings.fruitRule === 'amount') return;
+        applySettingValue('fruitRule', 'amount');
+      });
+      els.fruitCountInput.addEventListener('change', applyFruitCount);
+      els.fruitCountInput.addEventListener('keydown', (event) => {
+        if (event.code !== 'Enter') return;
+        event.preventDefault();
+        els.fruitCountInput.blur();
+      });
+    }
+
     if (els.speedSlider) {
       const previewSpeed = () => {
         const index = Math.max(0, Math.min(SPEED_ORDER.length - 1, Number(els.speedSlider.value) || 0));
@@ -4115,24 +4167,13 @@
       });
     }
 
-    if (els.modeTrigger && els.modeMenu) {
-      els.modeTrigger.addEventListener('click', () => {
-        setModeMenuOpen(els.modeTrigger.getAttribute('aria-expanded') !== 'true');
-      });
-      els.modeTrigger.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || els.modeMenu.hidden) return;
-        event.preventDefault();
-        setModeMenuOpen(false);
-      });
-      els.modeMenu.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        setModeMenuOpen(false, true);
-      });
-      document.addEventListener('pointerdown', (event) => {
-        if (els.modeMenu.hidden) return;
-        if (els.modeTrigger.contains(event.target) || els.modeMenu.contains(event.target)) return;
-        setModeMenuOpen(false);
+    if (els.modeActive) {
+      els.modeActive.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-remove]');
+        if (!chip || !els.modeActive.contains(chip)) return;
+        const key = chip.dataset.remove;
+        if (!key || key === 'classic') return;
+        applySettingValue('mode', key);
       });
     }
 
@@ -4152,20 +4193,9 @@
 
     document.querySelectorAll('[data-mod]').forEach((input) => {
       input.addEventListener('change', () => {
-        const mod = input.dataset.mod;
-        if (mod === 'control') {
-          settings.control = input.checked ? 'mouse' : 'keyboard';
-          announce(input.checked ? 'Mouse steering on.' : 'Keyboard steering on.');
-        } else if (mod === 'timer') {
-          settings.timer = input.checked;
-          announce('Run timer ' + (settings.timer ? 'on.' : 'off.'));
-        } else if (mod === 'danger') {
-          settings.danger = input.checked;
-          applyDangerOutlines();
-          announce('Danger outlines ' + (settings.danger ? 'on.' : 'off.'));
-        } else {
-          return;
-        }
+        if (input.dataset.mod !== 'timer') return;
+        settings.timer = input.checked;
+        announce('Run timer ' + (settings.timer ? 'on.' : 'off.'));
         saveSettings();
         syncSettingsUI();
       });
@@ -4181,20 +4211,10 @@
         settings[field.key] = normalizeHex(field.input.value, settings[field.key]);
         saveSettings();
         applySnakeSkin();
-        requestSkinPreview(7);
       };
       field.input.addEventListener('input', updateColor);
       field.input.addEventListener('change', updateColor);
     });
-
-    if (els.skinPreviewButton) {
-      els.skinPreviewButton.addEventListener('click', () => {
-        skinPreviewPinned = !skinPreviewPinned;
-        skinPreviewUntil = 0;
-        syncSettingsUI();
-        announce(skinPreviewPinned ? 'Skin close-up on.' : 'Skin close-up off.');
-      });
-    }
 
     if (els.gridToggle) {
       els.gridToggle.addEventListener('change', () => {
@@ -4226,24 +4246,24 @@
 
   function applySettingValue(key, value) {
     let structural = false;
-    let skinChanged = false;
 
-    if (key !== 'mode' && String(settings[key]) === String(value)) return;
+    if (key !== 'mode' && key !== 'fruitCount' && String(settings[key]) === String(value)) return;
 
     if (key === 'mode') {
       if (!MODES[value] && value !== 'classic') return;
       toggleMode(value);
     } else if (key === 'speed' && SPEEDS[value]) {
       settings.speed = value;
-    } else if (key === 'fruitCount' && FRUIT_COUNTS[value]) {
-      settings.fruitCount = value;
+    } else if (key === 'fruitCount') {
+      settings.fruitCount = normalizeFruitCount(value, settings.fruitCount);
+      settings.fruitRule = 'amount';
+    } else if (key === 'fruitRule' && FRUIT_RULES.includes(value)) {
+      settings.fruitRule = value;
     } else if (key === 'body' && BODY_STYLES[value]) {
       settings.body = value;
       structural = true;
-      skinChanged = true;
     } else if (key === 'pattern' && PATTERNS[value]) {
       settings.pattern = value;
-      skinChanged = true;
     } else if (key === 'theme' && THEMES[value]) {
       settings.theme = value;
       structural = true;
@@ -4252,7 +4272,6 @@
     }
 
     commitSettings(structural);
-    if (skinChanged) requestSkinPreview(7);
   }
 
   function applySizeInputs() {
@@ -4296,18 +4315,52 @@
     }
   }
 
-  function modeSummaryLabel() {
-    const list = settings.modes.filter((key) => key !== 'classic');
-    if (!list.length) return 'Classic';
-    if (list.length === 1) return (MODES[list[0]] || MODES.classic).label;
-    return list.map((key) => (MODES[key] || MODES.classic).label).join(' + ');
-  }
-
   function modeSummaryHint() {
     const list = settings.modes.filter((key) => key !== 'classic');
     if (!list.length) return MODES.classic.hint;
     if (list.length === 1) return (MODES[list[0]] || MODES.classic).hint;
-    return list.length + ' rules active. Tap a mode to add or remove it.';
+    return '';
+  }
+
+  function syncModeActiveList() {
+    if (!els.modeActive) return;
+    const list = settings.modes.filter((key) => key !== 'classic');
+    els.modeActive.textContent = '';
+
+    if (!list.length) {
+      const item = document.createElement('li');
+      const chip = document.createElement('span');
+      chip.className = 'mode-chip mode-chip--classic';
+      chip.textContent = 'Classic';
+      item.appendChild(chip);
+      els.modeActive.appendChild(item);
+      return;
+    }
+
+    list.forEach((key) => {
+      const mode = MODES[key];
+      if (!mode) return;
+      const item = document.createElement('li');
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'mode-chip';
+      chip.dataset.remove = key;
+      chip.setAttribute('aria-label', 'Remove ' + mode.label + ' rule');
+      chip.title = mode.hint;
+
+      const name = document.createElement('span');
+      name.className = 'mode-chip-name';
+      name.textContent = mode.label;
+
+      const remove = document.createElement('span');
+      remove.className = 'mode-chip-remove';
+      remove.setAttribute('aria-hidden', 'true');
+      remove.textContent = '\u00d7';
+
+      chip.append(name, remove);
+      item.appendChild(chip);
+      els.modeActive.appendChild(item);
+    });
   }
 
   function syncSettingsUI() {
@@ -4344,12 +4397,7 @@
     }
 
     document.querySelectorAll('[data-mod]').forEach((input) => {
-      const mod = input.dataset.mod;
-      input.checked = mod === 'control'
-        ? settings.control === 'mouse'
-        : mod === 'timer'
-          ? settings.timer
-          : settings.danger;
+      if (input.dataset.mod === 'timer') input.checked = settings.timer;
     });
 
     els.sizePresets.forEach((button) => {
@@ -4363,39 +4411,29 @@
 
     if (els.gridToggle) els.gridToggle.checked = settings.grid;
     if (els.deathToggle) els.deathToggle.checked = settings.deathPopup;
+    if (els.fruitCountInput) els.fruitCountInput.value = String(settings.fruitCount);
+    if (els.fruitAmountField) {
+      els.fruitAmountField.classList.toggle('is-active', settings.fruitRule === 'amount');
+    }
 
-    const sizeLabel = settings.sizeX + ' x ' + settings.sizeY + ' x ' + settings.sizeZ;
-    if (els.sizeSummary) els.sizeSummary.textContent = sizeLabel;
-    const modeLabel = modeSummaryLabel();
     const modeHint = modeSummaryHint();
-    if (els.modeValue) els.modeValue.textContent = modeLabel;
-    if (els.modeHint) els.modeHint.textContent = modeHint;
+    if (els.modeHint) {
+      els.modeHint.textContent = modeHint;
+      els.modeHint.hidden = !modeHint;
+    }
     const modeSelect = document.querySelector('[data-setting="mode"]');
     if (modeSelect) modeSelect.title = modeHint;
+    syncModeActiveList();
     if (els.modeCount) {
       const count = modeCount();
       els.modeCount.textContent = count > 1 ? String(count) : '';
       els.modeCount.hidden = count <= 1;
     }
-    if (els.modeProgress) {
-      const count = modeCount();
-      if (count > 1) {
-        els.modeProgress.textContent = count + ' rules stacked. The arena applies all of them at once.';
-        els.modeProgress.hidden = false;
-      } else {
-        els.modeProgress.textContent = '';
-        els.modeProgress.hidden = true;
-      }
-    }
     updateTimerUI();
-    applyDangerOutlines();
 
     if (els.headColorInput) els.headColorInput.value = settings.headColor;
     if (els.mainColorInput) els.mainColorInput.value = settings.mainColor;
     if (els.accentColorInput) els.accentColorInput.value = settings.accentColor;
-    if (els.skinPreviewButton) {
-      els.skinPreviewButton.setAttribute('aria-pressed', skinPreviewPinned ? 'true' : 'false');
-    }
   }
 
   function applyTheme() {
@@ -4411,11 +4449,6 @@
     if (dustMaterial) dustMaterial.color.setHex(theme.dust);
     game.fruits.forEach((fruit) => configureFruitVisual(fruit));
     if (burstBox) burstBox.material.color.setHex(theme.gridY);
-  }
-
-  function requestSkinPreview(seconds) {
-    if (game.phase !== 'start') return;
-    skinPreviewUntil = Math.max(skinPreviewUntil, elapsed + seconds);
   }
 
   function toggleGrid() {
@@ -4484,12 +4517,21 @@
 
   function syncArenaCameraLook() {
     const look = cameraLook();
-    if (arenaGrid) arenaGrid.visible = settings.grid;
+    const firstPerson = effectiveCameraMode() === 'first';
+    if (arenaGrid) arenaGrid.visible = settings.grid && !firstPerson;
     if (arenaGridMaterial) {
-      arenaGridMaterial.opacity = settings.grid ? look.grid * gridOpacityScale() : 0;
+      arenaGridMaterial.opacity = settings.grid && !firstPerson
+        ? look.grid * gridOpacityScale()
+        : 0;
+    }
+    if (arenaFaceGrid) arenaFaceGrid.visible = settings.grid && firstPerson;
+    if (arenaFaceGridMaterial) {
+      arenaFaceGridMaterial.opacity = settings.grid && firstPerson
+        ? look.grid * gridOpacityScale()
+        : 0;
     }
     if (arenaPanels) {
-      arenaPanels.visible = effectiveCameraMode() === 'first';
+      arenaPanels.visible = firstPerson;
     }
     arenaEdgeMaterials.forEach((material) => {
       material.opacity = look.edge;
@@ -4836,15 +4878,17 @@
       arenaGroup.scale.setScalar(1 + arenaPulse * 0.006);
     }
     const look = cameraLook();
+    const firstPerson = effectiveCameraMode() === 'first';
     arenaEdgeMaterials.forEach((material) => {
       material.opacity = Math.min(1, look.edge + arenaPulse * 0.16);
     });
-    if (arenaGrid) arenaGrid.visible = settings.grid;
-    if (arenaGridMaterial) {
-      arenaGridMaterial.opacity = settings.grid
-        ? (look.grid + arenaPulse * 0.08) * gridOpacityScale()
-        : 0;
-    }
+    const gridOpacity = settings.grid
+      ? (look.grid + arenaPulse * 0.08) * gridOpacityScale()
+      : 0;
+    if (arenaGrid) arenaGrid.visible = settings.grid && !firstPerson;
+    if (arenaGridMaterial) arenaGridMaterial.opacity = firstPerson ? 0 : gridOpacity;
+    if (arenaFaceGrid) arenaFaceGrid.visible = settings.grid && firstPerson;
+    if (arenaFaceGridMaterial) arenaFaceGridMaterial.opacity = firstPerson ? gridOpacity : 0;
   }
 
   function updateEnvironment(time) {
@@ -5019,8 +5063,7 @@
     }
     yaw += pointerCurrent.x * 0.035;
 
-    const previewActive = game.phase === 'start' &&
-      (skinPreviewPinned || time < skinPreviewUntil);
+    const previewActive = game.phase === 'start' && skinPreviewActive;
     skinPreviewBlend = damp(skinPreviewBlend, previewActive ? 1 : 0, 3.4, dt);
 
     previewTarget.copy(cameraTarget);
@@ -5281,44 +5324,6 @@
     swipe = null;
   }
 
-  function updateMouseSteering(dt) {
-    if (settings.control !== 'mouse' || game.phase !== 'playing' || !camera) return;
-    mouseSteerCooldown -= dt;
-    if (mouseSteerCooldown > 0) return;
-
-    const head = game.snake[0];
-    const headPoint = cellWorld(head).project(camera);
-    const dx = pointerTarget.x - headPoint.x;
-    const dy = pointerTarget.y - headPoint.y;
-    if (Math.hypot(dx, dy) < 0.12) return;
-
-    let bestAction = null;
-    let bestScore = -Infinity;
-    ['left', 'right', 'up', 'down'].forEach((action) => {
-      const frame = steerFrame(currentFrame(), action);
-      if (dotVector(frame.direction, game.direction) < -0.5) return;
-      const cell = {
-        x: head.x + frame.direction.x,
-        y: head.y + frame.direction.y,
-        z: head.z + frame.direction.z
-      };
-      const point = cellWorld(cell).project(camera);
-      const vx = point.x - headPoint.x;
-      const vy = point.y - headPoint.y;
-      const length = Math.hypot(vx, vy) || 1;
-      const score = (vx / length) * dx + (vy / length) * dy;
-      if (score > bestScore) {
-        bestScore = score;
-        bestAction = action;
-      }
-    });
-
-    if (bestAction && bestScore > 0.16) {
-      queueSteer(bestAction);
-      mouseSteerCooldown = 0.1;
-    }
-  }
-
   function frame(now) {
     requestAnimationFrame(frame);
 
@@ -5341,8 +5346,6 @@
         if (game.phase !== 'playing') break;
       }
     }
-
-    updateMouseSteering(dt);
 
     let progress = 1;
     if (game.phase === 'playing') {
@@ -5600,10 +5603,11 @@
         if (patch.modes) settings.modes = normalizeModeList(patch.modes);
         else if (patch.mode && (MODES[patch.mode] || patch.mode === 'classic')) settings.modes = [patch.mode];
         if (patch.toggleMode) toggleMode(patch.toggleMode);
-        if (patch.fruitCount && FRUIT_COUNTS[patch.fruitCount]) settings.fruitCount = patch.fruitCount;
-        if (patch.control && CONTROL_MODES[patch.control]) settings.control = patch.control;
+        if (Object.prototype.hasOwnProperty.call(patch, 'fruitCount')) {
+          settings.fruitCount = normalizeFruitCount(patch.fruitCount, settings.fruitCount);
+        }
+        if (patch.fruitRule) settings.fruitRule = normalizeFruitRule(patch.fruitRule);
         if (Object.prototype.hasOwnProperty.call(patch, 'timer')) settings.timer = Boolean(patch.timer);
-        if (Object.prototype.hasOwnProperty.call(patch, 'danger')) settings.danger = Boolean(patch.danger);
         if (patch.body && BODY_STYLES[patch.body]) {
           settings.body = patch.body;
           structural = true;
@@ -5633,13 +5637,14 @@
           headQuaternion: headMesh ? headMesh.quaternion.toArray() : null,
           cameraPosition: camera.position.toArray(),
           cameraQuaternion: camera.quaternion.toArray(),
-          gridVisible: Boolean(arenaGrid && arenaGrid.visible),
+          gridVisible: Boolean((arenaGrid && arenaGrid.visible) || (arenaFaceGrid && arenaFaceGrid.visible)),
+          faceGridVisible: Boolean(arenaFaceGrid && arenaFaceGrid.visible),
           panelsVisible: Boolean(arenaPanels && arenaPanels.visible),
           starsVisible: Boolean(starField && starField.visible),
           dustVisible: Boolean(dust && dust.visible),
           body: settings.body,
           pattern: settings.pattern,
-          skinPreview: skinPreviewPinned || skinPreviewBlend > 0.5,
+          skinPreview: skinPreviewActive || skinPreviewBlend > 0.5,
           serpentVisible: Boolean(serpentBodyMesh && serpentBodyMesh.visible),
           serpentChains: serpentChainCount,
           shieldPositions: modeMeshes.shields.map((group) => group.position.toArray()),
