@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#07130f">
+  <meta name="theme-color" content="#17171c">
   <meta name="description" content="Snake 3D is a fast arcade snake game played inside a floating board.">
   <title>Snake 3D | Cube Arcade</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b8ff5c'/%3E%3Cpath d='M42 20H28a8 8 0 0 0 0 16h8a8 8 0 0 1 0 16H22' fill='none' stroke='%2307130f' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23ff3b47'/%3E%3Cpath d='M42 20H28a8 8 0 0 0 0 16h8a8 8 0 0 1 0 16H22' fill='none' stroke='%231b0d16' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -141,53 +141,18 @@
               <section class="tab-panel" data-settings-panel id="panel-setup" role="tabpanel" aria-labelledby="tab-setup">
                 <div class="setting-section">
                   <div class="setting-head">
-                    <h3 class="section-title" id="mode-label">Game mode</h3>
-                    <span class="mode-count" id="mode-count" hidden></span>
+                    <h3 class="section-title" id="mode-label">Mods</h3>
+                    <span class="mods-summary" id="mods-summary">None</span>
                   </div>
-                  <ul class="mode-active" id="mode-active" aria-labelledby="mode-label"></ul>
-                  <p class="mode-hint" id="mode-hint">Walls and your tail are deadly.</p>
-                  <div class="mode-picker">
-                    <p class="mode-picker-label">Select a rule to add or remove it</p>
-                    <div class="mode-grid" data-setting="mode" role="group" aria-multiselectable="true" aria-labelledby="mode-label">
-                      <button class="option-button" type="button" data-value="classic">Classic</button>
-                      <button class="option-button" type="button" data-value="wall">Wall</button>
-                      <button class="option-button" type="button" data-value="portal">Portal</button>
-                      <button class="option-button" type="button" data-value="cheese">Cheese</button>
-                      <button class="option-button" type="button" data-value="borderless">Borderless</button>
-                      <button class="option-button" type="button" data-value="twin">Twin</button>
-                      <button class="option-button" type="button" data-value="winged">Winged</button>
-                      <button class="option-button" type="button" data-value="yinyang">Yin Yang</button>
-                      <button class="option-button" type="button" data-value="key">Key</button>
-                      <button class="option-button" type="button" data-value="sokoban">Sokoban</button>
-                      <button class="option-button" type="button" data-value="poison">Poison</button>
-                      <button class="option-button" type="button" data-value="dimension">Dimension</button>
-                      <button class="option-button" type="button" data-value="minesweeper">Minesweeper</button>
-                      <button class="option-button" type="button" data-value="statue">Statue</button>
-                      <button class="option-button" type="button" data-value="light">Light</button>
-                      <button class="option-button" type="button" data-value="shield">Shield</button>
-                      <button class="option-button" type="button" data-value="arrow">Arrow</button>
-                      <button class="option-button" type="button" data-value="hotdog">Hotdog</button>
-                      <button class="option-button" type="button" data-value="magnet">Magnet</button>
-                      <button class="option-button" type="button" data-value="gate">Gate</button>
-                      <button class="option-button" type="button" data-value="bridge">Bridge</button>
-                      <button class="option-button" type="button" data-value="peaceful">Peaceful</button>
-                    </div>
-                  </div>
+                  <div class="preset-row" id="preset-row" role="group" aria-label="Mode presets"></div>
+                  <div class="mods" data-setting="mode" role="group" aria-multiselectable="true" aria-labelledby="mode-label"></div>
                 </div>
 
                 <div class="setting-section">
                   <h3 class="section-title">Match</h3>
                   <div class="field" role="group" aria-labelledby="fruit-label">
                     <span class="setting-label" id="fruit-label">Fruit</span>
-                    <div class="segmented segmented--fruit" data-setting="fruitRule" aria-label="Fruit rule">
-                      <label class="fruit-amount" id="fruit-amount-field">
-                        <span class="fruit-amount-label">Amount</span>
-                        <input id="fruit-count" type="number" min="1" max="30" step="1" value="1" inputmode="numeric" aria-label="Fruit amount">
-                      </label>
-                      <button class="segment-option" type="button" data-value="dice">Dice</button>
-                      <button class="segment-option" type="button" data-value="bomb">Bomb</button>
-                      <button class="segment-option" type="button" data-value="tally">Tally</button>
-                    </div>
+                    <div class="segmented segmented--fruit" data-setting="fruitRule" aria-label="Fruit rule"></div>
                   </div>
                   <div class="field">
                     <div class="setting-head">
@@ -211,18 +176,11 @@
                 <div class="setting-section">
                   <div class="field" role="group" aria-labelledby="body-label">
                     <span class="setting-label" id="body-label">Body</span>
-                    <div class="segmented" data-setting="body">
-                      <button class="segment-option" type="button" data-value="cubes">Cubes</button>
-                      <button class="segment-option" type="button" data-value="serpent">Serpent</button>
-                    </div>
+                    <div class="segmented" data-setting="body"></div>
                   </div>
                   <div class="field" role="group" aria-labelledby="pattern-label">
                     <span class="setting-label" id="pattern-label">Pattern</span>
-                    <div class="segmented" data-setting="pattern">
-                      <button class="segment-option" type="button" data-value="solid">Solid</button>
-                      <button class="segment-option" type="button" data-value="checkered">Checker</button>
-                      <button class="segment-option" type="button" data-value="spotted">Spotted</button>
-                    </div>
+                    <div class="segmented" data-setting="pattern"></div>
                   </div>
                 </div>
 
@@ -230,15 +188,15 @@
                   <h3 class="section-title">Colors</h3>
                   <div class="color-row">
                     <label class="color-field" for="head-color">
-                      <input class="color-input" id="head-color" type="color" value="#8ff03c">
+                      <input class="color-input" id="head-color" type="color" value="#ff7a84">
                       <span class="color-field-label">Head</span>
                     </label>
                     <label class="color-field" for="main-color">
-                      <input class="color-input" id="main-color" type="color" value="#1fc77c">
+                      <input class="color-input" id="main-color" type="color" value="#a884ff">
                       <span class="color-field-label">Main</span>
                     </label>
                     <label class="color-field" for="accent-color">
-                      <input class="color-input" id="accent-color" type="color" value="#ffd24a">
+                      <input class="color-input" id="accent-color" type="color" value="#6ad4ff">
                       <span class="color-field-label">Accent</span>
                     </label>
                   </div>
@@ -253,22 +211,12 @@
                     <label class="size-field" for="size-y"><span>Y</span><input id="size-y" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Board height on Y"></label>
                     <label class="size-field" for="size-z"><span>Z</span><input id="size-z" type="number" min="3" max="24" step="1" value="9" inputmode="numeric" aria-label="Board depth on Z"></label>
                   </div>
-                  <div class="segmented" role="group" aria-label="Board size presets">
-                    <button class="segment-option" type="button" data-size-preset="7,7,7" aria-label="Small board, 7 by 7 by 7">Small</button>
-                    <button class="segment-option" type="button" data-size-preset="9,9,9" aria-label="Classic board, 9 by 9 by 9">Classic</button>
-                    <button class="segment-option" type="button" data-size-preset="13,13,13" aria-label="Large board, 13 by 13 by 13">Large</button>
-                  </div>
+                  <div class="segmented" id="size-preset-row" role="group" aria-label="Board size presets"></div>
                 </div>
 
                 <div class="setting-section">
                   <h3 class="section-title" id="theme-label">Theme</h3>
-                  <div class="theme-grid" data-setting="theme" role="group" aria-labelledby="theme-label">
-                    <button class="theme-option theme-option--neon" type="button" data-value="neon"><span class="theme-swatch" aria-hidden="true"></span><span class="theme-name">Neon</span></button>
-                    <button class="theme-option theme-option--night" type="button" data-value="night"><span class="theme-swatch" aria-hidden="true"></span><span class="theme-name">Night</span></button>
-                    <button class="theme-option theme-option--ocean" type="button" data-value="ocean"><span class="theme-swatch" aria-hidden="true"></span><span class="theme-name">Ocean</span></button>
-                    <button class="theme-option theme-option--sunset" type="button" data-value="sunset"><span class="theme-swatch" aria-hidden="true"></span><span class="theme-name">Sunset</span></button>
-                    <button class="theme-option theme-option--mono" type="button" data-value="mono"><span class="theme-swatch" aria-hidden="true"></span><span class="theme-name">Mono</span></button>
-                  </div>
+                  <div class="theme-grid" data-setting="theme" role="group" aria-labelledby="theme-label"></div>
                 </div>
 
                 <div class="setting-section">
@@ -288,7 +236,7 @@
                 </div>
 
                 <div class="setting-section">
-                  <h3 class="section-title">Mods</h3>
+                  <h3 class="section-title">Session</h3>
                   <div class="toggle-list">
                     <label class="toggle-row" for="timer-toggle">
                       <span class="toggle-title">Run timer</span>
@@ -378,6 +326,10 @@
 
   <script src="three.min.js"></script>
   <script src="RoundedBoxGeometry.js"></script>
+  <!-- Content packs are plain JSON. Load as many as you like before game.js;
+       later packs override earlier ones by id. -->
+  <script src="content/snake3d.content.js"></script>
+  <script src="content-loader.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

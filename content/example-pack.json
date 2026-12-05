@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "example.extra-modes",
+  "name": "Example Extra Modes",
+
+  "modes": [
+    {
+      "id": "kraken",
+      "label": "Kraken",
+      "hint": "Fruit glides and the snake mirrors itself.",
+      "effects": [
+        { "type": "glidingFruit", "options": { "minSpeed": 4, "maxSpeed": 7 } },
+        { "type": "mirrorSnake" }
+      ]
+    },
+    {
+      "id": "quicksilver",
+      "label": "Quicksilver",
+      "hint": "Fruit is pulled to your head and edges wrap.",
+      "effects": [
+        { "type": "magnetFruit", "options": { "pull": 0.6 } },
+        { "type": "wrapEdges" }
+      ]
+    }
+  ],
+
+  "presets": [
+    { "id": "deep", "label": "Deep", "hint": "Kraken plus Quicksilver.", "modes": ["kraken", "quicksilver"] }
+  ],
+
+  "themes": [
+    {
+      "id": "mint",
+      "label": "Mint",
+      "swatch": ["#5ff2c0", "#22b58c", "#c8ffe9"],
+      "colors": {
+        "background": "#101a17",
+        "floor": "#0b1411",
+        "ring": "#2a5a4c",
+        "gridX": "#3f6a5c", "gridY": "#3f6a5c", "gridZ": "#3f6a5c",
+        "edge": "#c8ffe9", "panel": "#152420",
+        "star": "#c8ffe9", "dust": "#5ff2c0"
+      }
+    }
+  ],
+
+  "speeds": [
+    { "id": "x25", "label": "2.5x (Blistering)", "scale": 2.5 }
+  ],
+
+  "sizePresets": [
+    { "id": "colossal", "label": "Colossal", "size": [20, 20, 20] }
+  ]
+}

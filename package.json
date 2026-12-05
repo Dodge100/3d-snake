@@ -1,0 +1,15 @@
+{
+  "name": "snake-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A self-contained 3D snake game with data-driven content packs.",
+  "scripts": {
+    "test": "node smoke-test.js && node behavior-test.js && node user-pack-test.js",
+    "test:smoke": "node smoke-test.js",
+    "test:behavior": "node behavior-test.js",
+    "test:packs": "node user-pack-test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.55.0"
+  }
+}
