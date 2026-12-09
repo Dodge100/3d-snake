@@ -265,6 +265,16 @@
   let snakeVisualPoints = [];
   let headMesh = null;
   let headLight = null;
+  // Shared shader uniforms for light mode. Every scene material is patched to
+  // fade to black with distance from the snake's head, so the lit bubble stays
+  // centred on the head in every camera mode instead of on the camera.
+  const headMask = {
+    pos: { value: new THREE.Vector3() },
+    near: { value: 1.2 },
+    far: { value: 3.4 },
+    on: { value: 0 }
+  };
+  const headMaskPatched = new WeakSet();
   let bodyGeometry;
   let headGeometry;
   let bodyMaterial;
@@ -1106,6 +1116,9 @@
       const panel = new THREE.Mesh(face.geometry, arenaPanelMaterial);
       panel.position.set(face.position[0], face.position[1], face.position[2]);
       panel.rotation.set(face.rotation[0], face.rotation[1], face.rotation[2]);
+      // Panels are full-face backdrops; draw them before the cell grid so the
+      // nearby lattice stays visible from inside the board.
+      panel.renderOrder = -1;
       arenaPanels.add(panel);
     });
     arenaPanels.visible = false;
@@ -2124,11 +2137,62 @@
     modeMeshes.mirror = addModeMesh(group);
   }
 
+  // Light mode must read the same from outside, chase and first person, so the
+  // darkness is anchored to the head in world space rather than to the camera.
+  // Patch every material to fade its final colour out with distance from the
+  // head; the shader stays dormant unless the mode is active.
+  function patchHeadMaskMaterial(material) {
+    if (!material || material.isShaderMaterial || headMaskPatched.has(material)) return;
+    headMaskPatched.add(material);
+    material.onBeforeCompile = (shader) => {
+      if (!shader.vertexShader.includes('#include <project_vertex>') ||
+          !shader.fragmentShader.includes('#include <fog_fragment>')) {
+        return;
+      }
+      shader.uniforms.uHeadMaskPos = headMask.pos;
+      shader.uniforms.uHeadMaskNear = headMask.near;
+      shader.uniforms.uHeadMaskFar = headMask.far;
+      shader.uniforms.uHeadMaskOn = headMask.on;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vHeadMaskWorld;'
+        )
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvHeadMaskWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;'
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform vec3 uHeadMaskPos;\nuniform float uHeadMaskNear;\nuniform float uHeadMaskFar;\nuniform float uHeadMaskOn;\nvarying vec3 vHeadMaskWorld;'
+        )
+        .replace(
+          '#include <fog_fragment>',
+          '#include <fog_fragment>\nfloat headMaskDistance = distance( vHeadMaskWorld, uHeadMaskPos );\nfloat headMaskFade = smoothstep( uHeadMaskNear, uHeadMaskFar, headMaskDistance );\ngl_FragColor.rgb *= 1.0 - headMaskFade * uHeadMaskOn;'
+        );
+    };
+    material.customProgramCacheKey = () => 'head-mask';
+    material.needsUpdate = true;
+  }
+
+  function patchHeadMaskMaterials() {
+    if (!scene) return;
+    scene.traverse((object) => {
+      if (!object.material) return;
+      if (Array.isArray(object.material)) {
+        object.material.forEach(patchHeadMaskMaterial);
+      } else {
+        patchHeadMaskMaterial(object.material);
+      }
+    });
+  }
+
   function applyLightingMode() {
     const light = effectOn('headLight');
     document.body.dataset.light = light ? 'on' : 'off';
     if (arenaLighting) {
-      const dim = light ? 0.08 : 1;
+      const dim = light ? effectValue('headLight', 'dim', 0.1) : 1;
       arenaLighting.hemisphere.intensity = 0.72 * dim;
       arenaLighting.keyLight.intensity = 1.24 * dim;
       arenaLighting.fillLight.intensity = 0.42 * dim;
@@ -2137,12 +2201,17 @@
       arenaLighting.coreLight.intensity = 0.5 * dim;
     }
     if (headLight) {
-      headLight.intensity = light ? 2.4 : 0.6;
-      headLight.distance = light ? 8 : 6;
+      headLight.intensity = light ? effectValue('headLight', 'intensity', 5.2) : 0.6;
+      headLight.distance = light ? effectValue('headLight', 'distance', 4.8) : 6;
     }
+    headMask.near.value = effectValue('headLight', 'near', 1.2);
+    headMask.far.value = effectValue('headLight', 'far', 3.4);
+    headMask.on.value = light ? 1 : 0;
+    if (light) patchHeadMaskMaterials();
+    applyBackdropColor();
     if (scene && scene.fog) {
-      scene.fog.near = light ? 3 : 55;
-      scene.fog.far = light ? 22 : 165;
+      scene.fog.near = 55;
+      scene.fog.far = 165;
     }
   }
 
@@ -4681,15 +4750,23 @@
   }
 
   function applyTheme() {
-    const theme = currentTheme();
-    if (renderer) renderer.setClearColor(theme.background, 1);
-    if (scene) {
-      scene.background.setHex(theme.background);
-      scene.fog.color.setHex(theme.background);
-    }
-    if (floorMesh) floorMesh.material.color.setHex(theme.floor);
+    applyBackdropColor();
+    if (floorMesh) floorMesh.material.color.setHex(currentTheme().floor);
     game.fruits.forEach((fruit) => configureFruitVisual(fruit));
-    if (burstBox) burstBox.material.color.setHex(theme.gridY);
+    if (burstBox) burstBox.material.color.setHex(currentTheme().gridY);
+  }
+
+  function applyBackdropColor() {
+    const theme = currentTheme();
+    const color = new THREE.Color(theme.background);
+    // Match the shader darkness so the horizon does not sit brighter than the
+    // rest of the scene while light mode is active.
+    if (effectOn('headLight')) color.multiplyScalar(0.18);
+    if (renderer) renderer.setClearColor(color, 1);
+    if (scene) {
+      scene.background.copy(color);
+      scene.fog.color.copy(color);
+    }
   }
 
   function toggleGrid() {
@@ -4759,9 +4836,10 @@
   function syncArenaCameraLook() {
     const look = cameraLook();
     const firstPerson = effectiveCameraMode() === 'first';
-    if (arenaGrid) arenaGrid.visible = settings.grid && !firstPerson;
+    const lightMode = effectOn('headLight');
+    if (arenaGrid) arenaGrid.visible = settings.grid && (!firstPerson || lightMode);
     if (arenaGridMaterial) {
-      arenaGridMaterial.opacity = settings.grid && !firstPerson
+      arenaGridMaterial.opacity = arenaGrid.visible
         ? look.grid * gridOpacityScale()
         : 0;
     }
@@ -5106,9 +5184,13 @@
   function updateEffects(dt) {
     snakePulse *= Math.exp(-dt * 5.2);
     lightBoost *= Math.exp(-dt * 1.2);
-    if (headLight && effectOn('headLight')) {
-      headLight.distance = 8 + lightBoost * 7;
-      headLight.intensity = 2.4 + lightBoost * 1.4;
+    if (headLight) {
+      headMask.pos.value.copy(headLight.position);
+      if (effectOn('headLight')) {
+        headLight.distance = effectValue('headLight', 'distance', 4.8) + lightBoost * 0.8;
+        headLight.intensity = effectValue('headLight', 'intensity', 5.2) + lightBoost * 1.4;
+        headMask.far.value = effectValue('headLight', 'far', 3.4) + lightBoost * 0.6;
+      }
     }
     bodyMaterial.emissiveIntensity = 0.3 + snakePulse * 0.42;
     headMaterial.emissiveIntensity = 0.34 + snakePulse * 0.5;
@@ -5120,14 +5202,15 @@
     }
     const look = cameraLook();
     const firstPerson = effectiveCameraMode() === 'first';
+    const lightMode = effectOn('headLight');
     arenaEdgeMaterials.forEach((material) => {
       material.opacity = Math.min(1, look.edge + arenaPulse * 0.16);
     });
     const gridOpacity = settings.grid
-      ? (look.grid + arenaPulse * 0.08) * gridOpacityScale()
+      ? (look.grid + arenaPulse * 0.08) * gridOpacityScale() * (lightMode ? 2.4 : 1)
       : 0;
-    if (arenaGrid) arenaGrid.visible = settings.grid && !firstPerson;
-    if (arenaGridMaterial) arenaGridMaterial.opacity = firstPerson ? 0 : gridOpacity;
+    if (arenaGrid) arenaGrid.visible = settings.grid && (!firstPerson || lightMode);
+    if (arenaGridMaterial) arenaGridMaterial.opacity = arenaGrid.visible ? gridOpacity : 0;
     if (arenaFaceGrid) arenaFaceGrid.visible = settings.grid && firstPerson;
     if (arenaFaceGridMaterial) arenaFaceGridMaterial.opacity = firstPerson ? gridOpacity : 0;
   }

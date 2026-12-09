@@ -215,7 +215,7 @@
       },
       "headLight": {
         "description": "Only the area around the head is lit.",
-        "defaults": { "dim": 0.08, "near": 3, "far": 22, "intensity": 2.4, "distance": 8 }
+        "defaults": { "dim": 0.1, "near": 1.2, "far": 3.4, "intensity": 5.2, "distance": 4.8 }
       },
       "shieldCage": {
         "description": "Fruit sits inside an energy cage; only open faces can be entered.",

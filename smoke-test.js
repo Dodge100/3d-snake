@@ -97,6 +97,9 @@ const INDEX = 'file://' + path.resolve(__dirname, 'index.html');
 
   // 9. Theme switch applies
   const themeApplied = await page.evaluate(() => {
+    // Light mode intentionally darkens the backdrop, so test the theme colour
+    // with classic mode active.
+    window.__snakeDebug.setSettings({ modes: ['classic'] });
     const button = document.querySelector('.theme-option[data-value="ocean"]');
     if (!button) return null;
     button.click();
